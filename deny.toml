@@ -1,0 +1,40 @@
+# Politique supply-chain d'Aegis (cargo-deny), exécutée par le job `supply-chain` de la CI.
+# Principe : toute brique qui entre dans un binaire Aegis doit être compatible AGPL-3.0-or-later.
+# Une licence absente de la liste ci-dessous fait échouer la CI : l'ajout doit être décidé et documenté
+# dans docs/OPEN-SOURCE.md et coordination/DECISIONS.md.
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "AGPL-3.0-or-later",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "MPL-2.0",
+    "0BSD",
+    "CC0-1.0",
+    "BSL-1.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
