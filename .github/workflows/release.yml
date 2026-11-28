@@ -47,7 +47,7 @@ jobs:
             Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
       - name: Publish
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             aegis-windows-x64.zip
