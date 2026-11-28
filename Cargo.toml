@@ -22,15 +22,15 @@ license = "AGPL-3.0-or-later"
 authors = ["Aegis contributors"]
 
 [workspace.dependencies]
-aegis-common = { path = "crates/aegis-common" }
-aegis-engine = { path = "crates/aegis-engine" }
-aegis-realtime = { path = "crates/aegis-realtime" }
-aegis-network = { path = "crates/aegis-network" }
-aegis-yara = { path = "crates/aegis-yara" }
-aegis-rules = { path = "crates/aegis-rules" }
-aegis-edr = { path = "crates/aegis-edr" }
-aegis-update = { path = "crates/aegis-update" }
-aegis-desktop = { path = "crates/aegis-desktop" }
+aegis-common = { path = "crates/aegis-common", version = "0.1.0" }
+aegis-engine = { path = "crates/aegis-engine", version = "0.1.0" }
+aegis-realtime = { path = "crates/aegis-realtime", version = "0.1.0" }
+aegis-network = { path = "crates/aegis-network", version = "0.1.0" }
+aegis-yara = { path = "crates/aegis-yara", version = "0.1.0" }
+aegis-rules = { path = "crates/aegis-rules", version = "0.1.0" }
+aegis-edr = { path = "crates/aegis-edr", version = "0.1.0" }
+aegis-update = { path = "crates/aegis-update", version = "0.1.0" }
+aegis-desktop = { path = "crates/aegis-desktop", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
