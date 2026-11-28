@@ -239,6 +239,23 @@ def check_ref(ref: str) -> dict:
         stale = sorted(name for name, value in locked.items() if value != workspace_version)
         if stale:
             report["errors"].append(f"Cargo.lock pas rafraichi pour : {', '.join(stale)}")
+    # Un banner grave en dur dans le source ment meme quand Cargo.toml est juste :
+    # mesure du 2026-11-28, le binaire publie en v0.3.3 affichait « Aegis 0.1.0 ».
+    if workspace_version:
+        try:
+            hits = git("grep", "-n", "-I", r"Aegis [0-9]\+\.[0-9]\+\.[0-9]\+", ref, "--", "*.rs")
+        except SystemExit:
+            hits = ""
+        for line in hits.splitlines():
+            found = re.search(r"Aegis (\d+\.\d+\.\d+)", line)
+            parts = line.split(":", 2)
+            path = parts[1] if parts[0] == ref and len(parts) > 2 else parts[0]
+            if found and found.group(1) != workspace_version:
+                report["warnings"].append(
+                    f"version gravee en dur dans {path}:{parts[2].split(':')[0] if parts[0] == ref else parts[1]} "
+                    f"({found.group(1)} != {workspace_version}) — remplacer par env!(\"CARGO_PKG_VERSION\")"
+                )
+
     try:
         tags = [t for t in git("tag", "--sort=-v:refname").splitlines() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
     except SystemExit:
