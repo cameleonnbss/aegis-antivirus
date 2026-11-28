@@ -8,7 +8,7 @@ description = "Aegis self-protection: chained audit log, integrity manifests, pe
 repository = "https://github.com/cameleonnbss/aegis-antivirus"
 
 [dependencies]
-aegis-common = { path = "../aegis-common" }
+aegis-common = { path = "../aegis-common", version = "0.3.2" }
 chrono = { workspace = true }
 hex = { workspace = true }
 rand = { workspace = true }
