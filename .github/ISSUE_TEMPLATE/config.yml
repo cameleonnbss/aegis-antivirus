@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Limites du produit (à lire avant d'attendre quelque chose)
+    url: https://github.com/cameleonnbss/aegis-antivirus/blob/main/docs/COMPARISON.md
+    about: Aegis est user-mode, sans cloud ni télémétrie. Ce qu'il ne peut pas faire, et pourquoi.
+  - name: Ajouter une règle de détection
+    url: https://github.com/cameleonnbss/aegis-antivirus/blob/main/docs/RULES-GUIDE.md
+    about: Grammaire réellement supportée, contrôle de faux positifs, obligations de licence (DRL-1.1).
+  - name: Signalement de sécurité
+    url: https://github.com/cameleonnbss/aegis-antivirus/blob/main/SECURITY.md
+    about: Ne pas ouvrir d'issue publique pour une faille.
+  - name: Modèle de menace
+    url: https://github.com/cameleonnbss/aegis-antivirus/blob/main/docs/THREAT-MODEL.md
+    about: Menaces couvertes, menaces non couvertes, priorités de durcissement.

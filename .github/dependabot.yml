@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    labels: ["dépendances", "revue: sécurité"]
+    ignore:
+      # yara-x tire wasmtime : plusieurs centaines de Mo. Volontairement non renouvelé
+      # tant que le sous-ensemble local couvre le corpus (docs/RULES-GUIDE.md).
+      - dependency-name: "yara-x"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "ci"
+    labels: ["ci"]

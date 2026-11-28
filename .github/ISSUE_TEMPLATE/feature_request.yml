@@ -1,0 +1,52 @@
+name: Demande d'évolution
+description: Une fonctionnalité, pas un bogue et pas une règle de détection
+labels: ["évolution"]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Le problème, pas la solution
+      description: Que vous ne pouvez pas faire aujourd'hui, et ce que ça coûte.
+      placeholder: |
+        Je ne peux pas savoir quel processus a déposé un fichier dans le dossier
+        Démarrage : l'alerte donne le chemin, pas l'auteur.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Comportement attendu
+    validations:
+      required: true
+  - type: dropdown
+    id: categorie
+    attributes:
+      label: Catégorie
+      options:
+        - moteur / détection
+        - protection temps réel
+        - réseau
+        - interface de bureau
+        - service / API
+        - mise à jour de signatures
+        - packaging / installation
+        - documentation
+    validations:
+      required: true
+  - type: textarea
+    id: limites
+    attributes:
+      label: Est-ce compatible avec les contraintes du projet ?
+      description: |
+        User-mode sans pilote signé, aucune télémétrie, aucun LLM, binaire autonome,
+        disque de build limité. Une évolution qui exige un minifilter signé ou un
+        service cloud doit être dite comme telle.
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: Confirmations
+      options:
+        - label: Cette évolution n'ajoute aucune collecte ni envoi de données
+          required: true
+        - label: Elle n'ajoute aucune fonction d'attaque ou de contournement
+          required: true

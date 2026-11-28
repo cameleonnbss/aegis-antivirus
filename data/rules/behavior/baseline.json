@@ -1,0 +1,45 @@
+[
+  {
+    "id": "behavior.canary.modified",
+    "title": "Fichier-appât modifié",
+    "description": "Un fichier-appâts anti-ransomware a été modifié ou supprimé.",
+    "severity": "Critical",
+    "trigger": {
+      "type": "canary_modified"
+    },
+    "action": "Block"
+  },
+  {
+    "id": "behavior.domain.c2",
+    "title": "Domaine de commande et contrôle",
+    "description": "Un domaine correspondant à un motif C2 a été bloqué.",
+    "severity": "High",
+    "trigger": {
+      "type": "blocked_domain_contains",
+      "value": "c2.b"
+    },
+    "action": "Block"
+  },
+  {
+    "id": "behavior.script.interpreter",
+    "title": "Interpréteur de script suspect",
+    "description": "Processus interpréteur généralement utilisé dans les charges utiles.",
+    "severity": "Medium",
+    "trigger": {
+      "type": "process_name_contains",
+      "value": "mshta"
+    },
+    "action": "Warn"
+  },
+  {
+    "id": "behavior.path.temp_execution",
+    "title": "Exécution depuis un répertoire temporaire",
+    "description": "Un fichier a été modifié dans un chemin temporaire usuel.",
+    "severity": "Low",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "appdata\\local\\temp"
+    },
+    "action": "Warn"
+  }
+]
