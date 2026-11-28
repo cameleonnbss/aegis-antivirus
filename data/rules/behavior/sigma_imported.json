@@ -1,0 +1,97 @@
+[
+  {
+    "id": "behavior.sigma.file.access.access_to_crypto_currency_wallets_by_uncommon_applic",
+    "title": "Access To Crypto Currency Wallets By Uncommon Applications",
+    "description": "Import de la règle Sigma f41b0311-44f9-44f0-816d-dd45e39d4bc8 (niveau d'origine medium). |",
+    "severity": "Medium",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "appdata\\roaming\\ethereumclassic\\keystore\\"
+    },
+    "action": "Warn",
+    "author": "X__Junior (Nextron Systems)",
+    "reference": "Internal Research",
+    "license": "DRL-1.1",
+    "sigma_id": "f41b0311-44f9-44f0-816d-dd45e39d4bc8",
+    "source": "sigma",
+    "tactic": "credential-access",
+    "fidelity": "reduite",
+    "notes": "filtres Sigma non applicables (filter_main_generic, filter_main_system, filter_optional_defender) : le moteur n'a pas d'exclusion par règle, action ramenée à Warn"
+  },
+  {
+    "id": "behavior.sigma.file.event.potential_persistence_via_microsoft_office_startup_f",
+    "title": "Potential Persistence Via Microsoft Office Startup Folder",
+    "description": "Import de la règle Sigma 0e20c89d-2264-44ae-8238-aeeaba609ece (niveau d'origine high). Detects creation of Microsoft Office files inside of one of the default startup folders in order to achieve persistence.",
+    "severity": "High",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "microsoft\\excel\\xlstart"
+    },
+    "action": "Warn",
+    "author": "Max Altgelt (Nextron Systems), Nasreddine Bencherchali (Nextron Systems)",
+    "reference": "https://insight-jp.nttsecurity.com/post/102hojk/operation-restylink-apt-campaign-targeting-japanese-companies",
+    "license": "DRL-1.1",
+    "sigma_id": "0e20c89d-2264-44ae-8238-aeeaba609ece",
+    "source": "sigma",
+    "tactic": "persistence",
+    "fidelity": "reduite",
+    "notes": "filtres Sigma non applicables (filter_main_office) : le moteur n'a pas d'exclusion par règle, action ramenée à Warn"
+  },
+  {
+    "id": "behavior.sigma.file.event.startup_folder_file_write",
+    "title": "Startup Folder File Write",
+    "description": "Import de la règle Sigma 2aa0a6b4-a865-495b-ab51-c28249537b75 (niveau d'origine medium). A General detection for files being created in the Windows startup directory. This could be an indicator of persistence.",
+    "severity": "Medium",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "microsoft\\windows\\start menu\\programs\\startup"
+    },
+    "action": "Warn",
+    "author": "Roberto Rodriguez (Cyb3rWard0g), OTR (Open Threat Research)",
+    "reference": "https://github.com/OTRF/detection-hackathon-apt29/issues/12",
+    "license": "DRL-1.1",
+    "sigma_id": "2aa0a6b4-a865-495b-ab51-c28249537b75",
+    "source": "sigma",
+    "tactic": "privilege-escalation",
+    "fidelity": "reduite",
+    "notes": "filtres Sigma non applicables (filter_main_update, filter_optional_onenote) : le moteur n'a pas d'exclusion par règle, action ramenée à Warn"
+  },
+  {
+    "id": "behavior.sigma.file.event.suspicious_startup_folder_persistence",
+    "title": "Suspicious Startup Folder Persistence",
+    "description": "Import de la règle Sigma 28208707-fe31-437f-9a7f-4b1108b94d2e (niveau d'origine high). |",
+    "severity": "High",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "windows\\start menu\\programs\\startup\\"
+    },
+    "action": "Block",
+    "author": "Nasreddine Bencherchali (Nextron Systems), Swachchhanda Shrawan Poudel (Nextron Systems)",
+    "reference": "https://github.com/last-byte/PersistenceSniper",
+    "license": "DRL-1.1",
+    "sigma_id": "28208707-fe31-437f-9a7f-4b1108b94d2e",
+    "source": "sigma",
+    "tactic": "privilege-escalation",
+    "fidelity": "nominale",
+    "notes": "correspondance sur le nom du processus uniquement"
+  },
+  {
+    "id": "behavior.sigma.file.event.winrar_creating_files_in_startup_locations",
+    "title": "WinRAR Creating Files in Startup Locations",
+    "description": "Import de la règle Sigma 74a2b37d-fea4-41e0-9ac7-c9fbcf1f60cc (niveau d'origine high). |",
+    "severity": "High",
+    "trigger": {
+      "type": "file_path_contains",
+      "value": "start menu\\programs\\startup\\"
+    },
+    "action": "Block",
+    "author": "Swachchhanda Shrawan Poudel (Nextron Systems)",
+    "reference": "https://github.com/mulwareX/CVE-2025-6218-POC",
+    "license": "DRL-1.1",
+    "sigma_id": "74a2b37d-fea4-41e0-9ac7-c9fbcf1f60cc",
+    "source": "sigma",
+    "tactic": "privilege-escalation",
+    "fidelity": "nominale",
+    "notes": "correspondance sur le nom du processus uniquement"
+  }
+]

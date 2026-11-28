@@ -1,0 +1,73 @@
+name: Signalement de bogue
+description: Un comportement qui n'est pas celui attendu, reproductible
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Aegis est user-mode et sans cloud : un « il ne détecte pas X » n'est pas
+        forcément un bogue. Si c'est un manque de détection, utilisez le modèle
+        « Demande de détection ».
+  - type: textarea
+    id: resume
+    attributes:
+      label: Résumé
+      description: Ce qui arrive, ce qui devrait arriver.
+      placeholder: |
+        Attendu : `aegis-service daemon` démarre et répond sur /api/status.
+        Obtenu : erreur de configuration, le service s'arrête.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Commandes exactes, avec la version et le répertoire `--data`.
+      placeholder: |
+        Aegis.exe --version
+        Aegis.exe daemon --port 8787 --data ./aegis/data
+        (sortie complète)
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface concernée
+      options:
+        - moteur / scan
+        - règles de détection (data/)
+        - protection temps réel
+        - réseau (DNS / proxy)
+        - quarantaine
+        - service / API locale
+        - application de bureau
+        - interface web de diagnostic
+        - mise à jour de signatures
+        - construction / CI
+    validations:
+      required: true
+  - type: textarea
+    id: environnement
+    attributes:
+      label: Environnement
+      description: Windows, outil Rust, cible cargo, espace libre (`df -h`).
+      placeholder: |
+        Windows 11 24H2, stable-x86_64-pc-windows-gnu, CARGO_TARGET_DIR=C:/aegis-docsqa-target,
+        C: 6,4 Go libres.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux
+      description: Sorties brutes, pas de résumé.
+      render: text
+  - type: checkboxes
+    id: contrat
+    attributes:
+      label: Contraintes vérifiées
+      options:
+        - label: Aucun échantillon réel ni chaîne EICAR joint à ce rapport
+          required: true
+        - label: Aucune donnée personnelle (chemins sensibles masqués)
+          required: true

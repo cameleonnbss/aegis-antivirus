@@ -1,0 +1,92 @@
+name: Demande de détection
+description: Une menace qu'Aegis ne couvre pas, avec son événement nécessaire
+labels: ["détection", "revue: corpus"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Une détection n'existe que si **l'événement qui la permet est collecté**.
+        La moitié des demandes échouent sur ce point : `aegis-rules` ne voit pas la
+        ligne de commande, pas le registre, pas les Event IDs (voir `docs/DETECTION.md`).
+        Répondez d'abord à la question 2.
+  - type: textarea
+    id: menace
+    attributes:
+      label: "1. La menace"
+      description: Ce que fait le logiciel malveillant, et pourquoi c'est gênant.
+      placeholder: |
+        Un rançongiciel passe par `diskshadow -s script.txt` pour supprimer les copies
+        d'ombre avant de chiffrer.
+    validations:
+      required: true
+  - type: dropdown
+    id: evenement
+    attributes:
+      label: "2. Quel événement est nécessaire ?"
+      description: Si vous cochez une case marquée « non collecté », la demande devient un lot de `docs/ROADMAP.md`, pas une règle.
+      options:
+        - Contenu d'un fichier (collecté)
+        - Chemin d'un fichier (collecté)
+        - Nom du processus (collecté)
+        - Ligne de commande du processus (NON collectée — W2)
+        - Processus parent (NON collectée dans les règles — W2)
+        - Clé/valeur de registre (NON collectée)
+        - Event ID du journal Windows (NON collecté)
+        - Connexion réseau sortante réelle (partiellement collectée)
+    validations:
+      required: true
+  - type: textarea
+    id: motif
+    attributes:
+      label: "3. Motif proposé"
+      description: |
+        Règle YARA dans le **sous-ensemble supporté** (`docs/RULES-GUIDE.md`), ou règle
+        comportementale JSON. Un motif de moins de 5 caractères doit être combiné.
+      render: yara
+      placeholder: |
+        rule Suspect_Diskshadow_Script
+        {
+            // description : suppression de copies d'ombre via diskshadow -s
+            strings:
+                $a = "diskshadow" nocase
+                $b = "-s " nocase
+                $c = "delete shadows all" nocase
+            condition: 2 of them
+        }
+  - type: textarea
+    id: faux-positifs
+    attributes:
+      label: "4. Faux positifs attendus"
+      description: |
+        Quels logiciels légitimes contiennent ce motif ? Un outil de sauvegarde écrit
+        `vssadmin` ; un logiciel de build écrit `certutil`. Si vous n'avez pas cherché,
+        la règle ne sera pas fusionnée.
+    validations:
+      required: true
+  - type: dropdown
+    id: severite
+    attributes:
+      label: "5. Sévérité réelle"
+      description: Rappel — le moteur classe actuellement TOUT match YARA en « élevée », donc en verdict Malicious (correctif W1).
+      options: [Info, Low, Medium, High, Critical]
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: "6. Source et licence"
+      description: |
+        Règle adaptée d'un projet public (SigmaHQ → DRL-1.1, Raccine, YARAhub…) ?
+        Indiquez l'auteur et l'URI : l'attribution est une obligation de licence, y
+        compris dans les messages d'alerte.
+  - type: checkboxes
+    id: serment
+    attributes:
+      label: Confirmations
+      options:
+        - label: Je n'ai joint aucun échantillon malveillant réel ni la chaîne EICAR
+          required: true
+        - label: J'ai exécuté `python tools/lint_rules.py --strict` sur ma proposition
+          required: true
+        - label: J'ai proposé un cas négatif (contenu inoffensif qui ne doit pas matcher)
+          required: true

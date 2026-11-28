@@ -1,0 +1,55 @@
+name: Rules corpus
+
+# Contrôlé séparément de `ci.yml` (occupé par la session devops) : le corpus de
+# détection n'a pas besoin de compiler pour être validé, et ses pannes sont différentes.
+# Un fichier de règle invalide empêche `aegis-service` de démarrer : ce job est le
+# garde-fou le moins cher du dépôt.
+
+on:
+  push:
+    paths:
+      - "data/**"
+      - "tools/lint_rules.py"
+      - "crates/aegis-yara/**"
+      - "crates/aegis-rules/**"
+  pull_request:
+    paths:
+      - "data/**"
+      - "tools/lint_rules.py"
+      - "crates/aegis-yara/**"
+      - "crates/aegis-rules/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Linter le contenu de data/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Statique (aucune compilation)
+        run: python tools/lint_rules.py --strict --format github
+      - name: Rapport machine
+        if: always()
+        run: python tools/lint_rules.py --format json > rule-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rule-report
+          path: rule-report.json
+
+  engine:
+    name: Le chargeur de règles accepte le corpus livré
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests de non-régression du corpus
+        run: cargo test -p aegis-yara -p aegis-rules
