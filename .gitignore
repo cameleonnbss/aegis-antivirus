@@ -16,3 +16,9 @@ test-data-quarantine/
 *.log
 .DS_Store
 Thumbs.db
+
+__pycache__/
+*.pyc
+
+# Composant local, jamais publié
+crates/aegis-desktop/assets/payload.bin
