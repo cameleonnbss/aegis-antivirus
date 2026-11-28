@@ -16,6 +16,8 @@ const viewTitles = {
   quarantine: "Quarantaine",
   network: "Réseau",
   events: "Journaux",
+  processes: "Processus",
+  rules: "Règles",
   settings: "Paramètres",
 };
 
@@ -100,6 +102,8 @@ async function loadView(name) {
     if (name === "quarantine") await loadQuarantine();
     if (name === "network") await loadNetwork();
     if (name === "events") await loadEvents();
+    if (name === "processes") await loadProcesses();
+    if (name === "rules") await loadRules();
     if (name === "settings") await loadSettings();
   } catch (error) {
     console.error(error);
@@ -334,6 +338,51 @@ async function saveSettings() {
   }
 }
 
+async function loadProcesses() {
+  const data = await api("/api/processes");
+  const processes = data.processes || [];
+  const container = $("#processes-table");
+  if (!processes.length) {
+    container.className = "empty";
+    container.textContent = "Aucun processus accessible.";
+    return;
+  }
+  container.className = "";
+  container.innerHTML = `<table><thead><tr><th>PID</th><th>Nom</th><th>Parent</th><th>CPU</th><th>Mémoire</th><th>Évaluation</th></tr></thead><tbody>
+    ${processes.slice(0, 200).map((process) => `<tr>
+      <td class="mono">${escapeHtml(process.pid)}</td>
+      <td>${escapeHtml(process.name)}</td>
+      <td class="mono">${escapeHtml(process.parent_pid ?? "—")}</td>
+      <td class="mono">${Number(process.cpu_percent || 0).toFixed(1)}%</td>
+      <td class="mono">${formatBytes(process.memory_bytes)}</td>
+      <td>${process.suspicious ? `<span class="badge suspicious">à vérifier</span> ${escapeHtml(process.reason || "")}` : `<span class="badge clean">normal</span>`}</td>
+    </tr>`).join("")}
+  </tbody></table>`;
+}
+
+async function loadRules() {
+  const data = await api("/api/rules");
+  $("#yara-files").textContent = String(data.yara_files ?? 0);
+  $("#behavior-rules").textContent = String(data.count ?? 0);
+  const rules = data.rules || [];
+  const container = $("#rules-table");
+  if (!rules.length) {
+    container.className = "empty";
+    container.textContent = "Aucune règle comportementale chargée.";
+    return;
+  }
+  container.className = "";
+  container.innerHTML = `<table><thead><tr><th>Identifiant</th><th>Titre</th><th>Gravité</th><th>Déclencheur</th><th>Action</th></tr></thead><tbody>
+    ${rules.map((rule) => `<tr>
+      <td class="mono">${escapeHtml(rule.id)}</td>
+      <td>${escapeHtml(rule.title)}</td>
+      <td>${escapeHtml(rule.severity)}</td>
+      <td class="mono">${escapeHtml(JSON.stringify(rule.trigger))}</td>
+      <td>${actionBadge(rule.action)}</td>
+    </tr>`).join("")}
+  </tbody></table>`;
+}
+
 function bind() {
   $$(".nav-item").forEach((item) => item.addEventListener("click", () => setView(item.dataset.view)));
   $("#refresh-btn").addEventListener("click", () => loadDashboard());
@@ -347,6 +396,8 @@ function bind() {
   $("#quarantine-refresh").addEventListener("click", loadQuarantine);
   $("#network-refresh").addEventListener("click", loadNetwork);
   $("#events-refresh").addEventListener("click", loadEvents);
+  $("#processes-refresh").addEventListener("click", loadProcesses);
+  $("#rules-refresh").addEventListener("click", loadRules);
   $("#settings-save").addEventListener("click", saveSettings);
   $("#signatures-reload").addEventListener("click", async () => {
     const message = $("#settings-message");

@@ -152,7 +152,7 @@ td.path, td.mono { font-family: var(--mono); word-break: break-all; }
 .badge.suspicious { color: #f2d59b; border-color: #5c4820; background: #28220f; }
 .badge.clean, .badge.allow { color: #a7e7bd; border-color: #265335; background: #12251a; }
 .badge.block, .badge.quarantine { color: #f2a3a8; border-color: #5c292e; background: #2a1517; }
-.badge.observe, .badge.warn { color: #f2d59b; border-color: #5c4820; background: #28220f; }
+.badge.observe, .badge.warn, .badge.suspicious { color: #f2d59b; border-color: #5c4820; background: #28220f; }
 .link { color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0 6px 0 0; }
 .link:hover { text-decoration: underline; }
 .link.danger { color: #e88c92; }

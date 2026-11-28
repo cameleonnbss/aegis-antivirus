@@ -11,7 +11,10 @@
 
 use std::path::Path;
 
-use aegis_import::{convert_file, merge_feeds};
+use aegis_import::{
+    convert_file, convert_hosts_blocklist, convert_threat_feed, merge_blocklist, merge_feeds,
+    merge_ioc,
+};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -26,11 +29,15 @@ fn main() {
 }
 
 fn usage() {
-    println!("aegis-import — conversion de bases ClamAV vers le format Aegis");
+    println!("aegis-import — conversion de flux de menaces open source vers Aegis");
     println!();
     println!("aegis-import convert <base.clam> <flux-sortie.txt> [--severite G] [--categorie C]");
     println!("aegis-import merge <flux-base.txt> <base.clam> <flux-sortie.txt>");
     println!("aegis-import show <base.clam>");
+    println!("aegis-import ioc <flux.csv|txt> <ioc-sortie.txt>          (MalwareBazaar, URLhaus, IOC nus)");
+    println!("aegis-import ioc-merge <ioc.txt> <flux> <sortie.txt>");
+    println!("aegis-import hosts <hosts.txt> <blocklist-sortie.txt>       (StevenBlack, hosts)");
+    println!("aegis-import hosts-merge <blocklist.txt> <hosts> <sortie.txt>");
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -38,6 +45,10 @@ fn run(args: &[String]) -> Result<(), String> {
         "convert" => convert(args),
         "merge" => merge(args),
         "show" => show(args),
+        "ioc" => ioc(args),
+        "ioc-merge" => ioc_merge(args),
+        "hosts" => hosts(args),
+        "hosts-merge" => hosts_merge(args),
         other => {
             usage();
             Err(format!("commande inconnue : {other}"))
@@ -61,7 +72,8 @@ fn convert(args: &[String]) -> Result<(), String> {
         }
         index += 2;
     }
-    let conversion = convert_file(&args[1], severity, category).map_err(|error| error.to_string())?;
+    let conversion =
+        convert_file(&args[1], severity, category).map_err(|error| error.to_string())?;
     std::fs::write(Path::new(&args[2]), &conversion.feed).map_err(|error| error.to_string())?;
     println!("{} → {}", args[1], args[2]);
     println!("{}", conversion.report);
@@ -76,6 +88,65 @@ fn merge(args: &[String]) -> Result<(), String> {
     let base = std::fs::read(&args[1]).map_err(|error| error.to_string())?;
     let conversion = convert_file(&args[2], None, None).map_err(|error| error.to_string())?;
     let merged = merge_feeds(&base, &conversion).map_err(|error| error.to_string())?;
+    std::fs::write(Path::new(&args[3]), &merged).map_err(|error| error.to_string())?;
+    println!("fusion : {} + {} → {}", args[1], args[2], args[3]);
+    println!("{}", conversion.report);
+    Ok(())
+}
+
+fn ioc(args: &[String]) -> Result<(), String> {
+    if args.len() != 3 {
+        usage();
+        return Err("usage : aegis-import ioc <flux.csv|txt> <ioc-sortie.txt>".to_string());
+    }
+    let bytes = std::fs::read(&args[1]).map_err(|error| error.to_string())?;
+    let conversion = convert_threat_feed(&bytes).map_err(|error| error.to_string())?;
+    std::fs::write(Path::new(&args[2]), &conversion.ioc).map_err(|error| error.to_string())?;
+    println!("{} → {}", args[1], args[2]);
+    println!("{}", conversion.report);
+    Ok(())
+}
+
+fn ioc_merge(args: &[String]) -> Result<(), String> {
+    if args.len() != 4 {
+        usage();
+        return Err("usage : aegis-import ioc-merge <ioc.txt> <flux> <sortie.txt>".to_string());
+    }
+    let base = std::fs::read(&args[1]).map_err(|error| error.to_string())?;
+    let bytes = std::fs::read(&args[2]).map_err(|error| error.to_string())?;
+    let conversion = convert_threat_feed(&bytes).map_err(|error| error.to_string())?;
+    let merged = merge_ioc(&base, &conversion).map_err(|error| error.to_string())?;
+    std::fs::write(Path::new(&args[3]), &merged).map_err(|error| error.to_string())?;
+    println!("fusion : {} + {} → {}", args[1], args[2], args[3]);
+    println!("{}", conversion.report);
+    Ok(())
+}
+
+fn hosts(args: &[String]) -> Result<(), String> {
+    if args.len() != 3 {
+        usage();
+        return Err("usage : aegis-import hosts <hosts.txt> <blocklist-sortie.txt>".to_string());
+    }
+    let bytes = std::fs::read(&args[1]).map_err(|error| error.to_string())?;
+    let conversion = convert_hosts_blocklist(&bytes).map_err(|error| error.to_string())?;
+    std::fs::write(Path::new(&args[2]), &conversion.blocklist)
+        .map_err(|error| error.to_string())?;
+    println!("{} → {}", args[1], args[2]);
+    println!("{}", conversion.report);
+    Ok(())
+}
+
+fn hosts_merge(args: &[String]) -> Result<(), String> {
+    if args.len() != 4 {
+        usage();
+        return Err(
+            "usage : aegis-import hosts-merge <blocklist.txt> <hosts> <sortie.txt>".to_string(),
+        );
+    }
+    let base = std::fs::read(&args[1]).map_err(|error| error.to_string())?;
+    let bytes = std::fs::read(&args[2]).map_err(|error| error.to_string())?;
+    let conversion = convert_hosts_blocklist(&bytes).map_err(|error| error.to_string())?;
+    let merged = merge_blocklist(&base, &conversion).map_err(|error| error.to_string())?;
     std::fs::write(Path::new(&args[3]), &merged).map_err(|error| error.to_string())?;
     println!("fusion : {} + {} → {}", args[1], args[2], args[3]);
     println!("{}", conversion.report);

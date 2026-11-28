@@ -29,6 +29,8 @@
         <button class="nav-item" data-view="quarantine">Quarantaine</button>
         <button class="nav-item" data-view="network">Réseau</button>
         <button class="nav-item" data-view="events">Journaux</button>
+        <button class="nav-item" data-view="processes">Processus</button>
+        <button class="nav-item" data-view="rules">Règles</button>
         <button class="nav-item" data-view="settings">Paramètres</button>
       </nav>
 
@@ -199,6 +201,44 @@
           <div class="panel">
             <div class="panel-body">
               <div id="events-table" class="empty">Aucune décision enregistrée.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Processus -->
+        <section class="view" id="view-processes">
+          <div class="page-head">
+            <div>
+              <h1>Processus</h1>
+              <p class="muted">Inventaire local. Les éléments signalés nécessitent une vérification manuelle.</p>
+            </div>
+            <button class="btn ghost" id="processes-refresh">Actualiser</button>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div id="processes-table" class="empty">Chargement…</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Règles -->
+        <section class="view" id="view-rules">
+          <div class="page-head">
+            <div>
+              <h1>Règles</h1>
+              <p class="muted">Règles YARA locales et comportementales chargées depuis le dossier local.</p>
+            </div>
+            <button class="btn ghost" id="rules-refresh">Actualiser</button>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div class="kv"><span>Fichiers YARA chargés</span><code id="yara-files">—</code></div>
+              <div class="kv"><span>Règles comportementales</span><code id="behavior-rules">—</code></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div id="rules-table" class="empty">Aucune règle chargée.</div>
             </div>
           </div>
         </section>

@@ -38,8 +38,8 @@ cargo test --workspace
 cargo run -p aegis-service -- selftest
 ```
 
-Le fichier `data/eicar-test.txt` est le test standard inoffensif. Il est
-volontairement exclu de la quarantaine automatique pour rester reproductible.
+Le test EICAR est exécuté **en mémoire** par `selftest` : aucune chaîne EICAR
+n'est écrite sur disque. C'est une règle de coordination avec les autres agents.
 
 ## Ce qui n'est pas accepté
 

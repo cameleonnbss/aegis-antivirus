@@ -1,0 +1,10 @@
+[package]
+name = "aegis-edr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aegis-common.workspace = true
+serde.workspace = true
+sysinfo.workspace = true

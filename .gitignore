@@ -10,6 +10,8 @@ test-data-quarantine/
 /data/*.key
 /data/quarantine.json
 /data/settings.json
+/data/update/keys/
+/data/update/applied.json
 /data/signatures.bak
 *.log
 .DS_Store

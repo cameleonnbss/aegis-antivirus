@@ -1,4 +1,4 @@
-# Aegis 0.1.0
+# Aegis 0.3.0
 
 Antivirus local **défensif**, écrit en Rust, avec interface web embarquée servie en local.
 Ce dépôt est un projet fonctionnel : il se compile, se teste et s'exécute.
@@ -11,7 +11,12 @@ Ce dépôt est un projet fonctionnel : il se compile, se teste et s'exécute.
 - **Quarantaine chiffrée** AES-256-GCM, restauration avec vérification SHA-256.
 - **Protection temps réel user-mode** : surveillance du système de fichiers (`notify`), déduplication, fichiers-appâts anti-ransomware.
 - **Protection réseau locale** : filtre DNS/IOC et proxy HTTP/CONNECT sur `127.0.0.1`, avec blocage par domaine.
-- **Interface locale** : tableau de bord, analyse, quarantaine, réseau, journaux, paramètres, thème sombre.
+- **Règles de type YARA** (v0.2) : sous-ensemble local de `data/rules/*.yar`, intégré au moteur de scan (sans dépendance lourde).
+- **Règles comportementales** (v0.2) : format JSON inspiré de Sigma, appliqué aux événements fichier, réseau et processus.
+- **Inventaire EDR local** (v0.2) : liste des processus, CPU, mémoire, indicateurs simples à vérifier manuellement.
+- **Application de bureau native** (v0.2) : fenêtre eframe/egui qui pilote le service via l'API locale.
+- **Mises à jour signées** (v0.2) : flux Ed25519 + SHA-256, vérification avant application, rollback.
+- **Interface locale** : tableau de bord, analyse, quarantaine, réseau, journaux, processus, règles, paramètres, thème sombre.
 - **Aucune télémétrie**, aucun appel LLM, aucun envoi de fichier hors du poste.
 
 ## Limites importantes
@@ -45,11 +50,14 @@ set CARGO_TARGET_DIR=C:\aegis-target
 cargo build --release --workspace
 ```
 
-Le script `build.bat` fourni fait cela automatiquement et copie l'exécutable dans `crown AV\`.
+Le script `build.bat`, situé dans le dossier parent `crown AV`, fait cela automatiquement
+et copie l'exécutable dans `crown AV\`.
 
 ## Utilisation
 
 ### Interface graphique locale
+
+Depuis le dossier `crown AV` (parent de `aegis`) :
 
 ```bat
 lancer.bat
@@ -62,6 +70,15 @@ Sans le script :
 ```bash
 aegis-service daemon --port 8787 --data ./data --watch "C:\Users\..."
 ```
+
+### Application de bureau native
+
+```bash
+cargo run -p aegis-desktop -- --port 8787
+```
+
+La fenêtre n'a pas de logique de sécurité : elle affiche et pilote le service local.
+Voir `crates/aegis-desktop/README.md` et `docs/UPDATE.md` pour les mises à jour signées.
 
 ### Ligne de commande
 
@@ -95,7 +112,24 @@ avec un message « Bloqué par Aegis ».
 
 Le fichier de test EICAR n'est jamais écrit sur disque par les tests ou l'auto-test.
 L'interface propose un auto-test en mémoire ; un fichier EICAR réel détecté sur disque
-reste soujet à la politique configurée, sans exception basée sur son nom.
+reste soumis à la politique configurée, sans exception basée sur son nom.
+
+`data/rules/*.yar` — règles YARA locales (sous-ensemble), interprétées au démarrage du service.
+`data/rules/behavior/*.json` — règles comportementales :
+
+```json
+{
+  "id": "behavior.canary.modified",
+  "title": "Fichier-appât modifié",
+  "description": "...",
+  "severity": "critical",
+  "trigger": { "type": "canary_modified" },
+  "action": "Block"
+}
+```
+
+Les déclencheurs disponibles sont `file_path_contains`, `blocked_domain_contains`,
+`canary_modified` et `process_name_contains`.
 
 ## Architecture
 
@@ -104,6 +138,12 @@ crates/aegis-common     types partagés, erreurs, sérialisation
 crates/aegis-engine     signatures, heuristique, scan parallèle, quarantaine
 crates/aegis-realtime   surveillance notify, fichiers-appâts
 crates/aegis-network    filtre DNS/IOC, proxy HTTP CONNECT
+crates/aegis-yara       moteur de règles .yar locales (sous-ensemble YARA)
+crates/aegis-rules      règles comportementales JSON (Sigma-like)
+crates/aegis-edr        inventaire des processus
+crates/aegis-import     import de listes et flux de menaces externes
+crates/aegis-update     flux de signatures signées Ed25519
+crates/aegis-desktop    application de bureau native eframe/egui
 crates/aegis-service    CLI, API HTTP locale, interface embarquée
 ui/                     tableau de bord HTML/CSS/JS sans dépendance
 data/                   signatures et listes locales
@@ -122,7 +162,7 @@ cargo test --workspace --all-targets
 Les tests couvrent : détection EICAR par contenu, absence de faux positif sur un texte
 anodin, entropie, compteurs et profondeur d'analyse, cycle complet quarantaine →
 restauration avec contrôle d'intégrité, surveillance des fichiers-appâts, filtrage
-réseau, persistance des paramètres et lecture HTTP fragmentée.
+réseau, persistance des paramètres, blocage des adresses IP IOC et lecture HTTP fragmentée.
 La commande `aegis-service selftest` effectue le même contrôle EICAR sur l'exécutable réel,
 en mémoire.
 
@@ -131,7 +171,7 @@ en mémoire.
 - Aucun secret codé en dur. La clé de quarantaine est générée localement dans `data/quarantine.key` ; sur Windows, elle n'est pas protégée par DPAPI dans cette version.
 - Les paramètres sont persistés atomiquement dans `data/settings.json`.
 - Le serveur HTTP n'écoute que sur `127.0.0.1`, valide `Host`/`Origin` et exige un en-tête client pour les routes `/api/*`.
-- Le proxy n'accepte que les ports 80 et 443 et n'est pas un proxy ouvert.
+- Le proxy ne relaie que les destinations TCP sur les ports 80 et 443 et n'est pas un proxy ouvert.
 - Aucune télémétrie : le champ `telemetry_enabled` est fixé à `false`.
 
 ## Dépôt et release

@@ -8,6 +8,8 @@ license.workspace = true
 aegis-common.workspace = true
 chrono.workspace = true
 uuid.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

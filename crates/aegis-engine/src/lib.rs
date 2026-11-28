@@ -313,6 +313,8 @@ pub struct Engine {
     index_path: PathBuf,
     index: Mutex<Vec<QuarantineEntry>>,
     files_scanned: AtomicU64,
+    /// Moteur YARA local, verrouillé car un Scanner ne peut analyser qu'un buffer à la fois.
+    yara: Mutex<aegis_yara::YaraEngine>,
 }
 
 impl Engine {
@@ -341,6 +343,7 @@ impl Engine {
         };
 
         let signatures = SignatureDb::load(&data_dir.join("signatures.txt"))?;
+        let yara = aegis_yara::YaraEngine::load_dir(&data_dir.join("rules"))?;
         Ok(Self {
             signatures,
             quarantine_dir,
@@ -348,11 +351,20 @@ impl Engine {
             index_path,
             index: Mutex::new(index),
             files_scanned: AtomicU64::new(0),
+            yara: Mutex::new(yara),
         })
     }
 
     pub fn signature_count(&self) -> usize {
         self.signatures.len()
+    }
+
+    /// Nombre de fichiers de règles YARA chargés.
+    pub fn yara_rule_files(&self) -> usize {
+        self.yara
+            .lock()
+            .map(|engine| engine.rule_files())
+            .unwrap_or(0)
     }
 
     pub fn signature_version(&self) -> &str {
@@ -404,6 +416,25 @@ impl Engine {
                     confidence: hit.confidence,
                     description: hit.description,
                 });
+            }
+        }
+
+        // Règles YARA locales : complètent les signatures par hash et l'heuristique.
+        if options.enable_signatures {
+            if let Ok(yara) = self.yara.lock() {
+                if let Ok(matches) = yara.scan(bytes) {
+                    for identifier in matches {
+                        threats.push(Threat {
+                            id: Uuid::new_v4().to_string(),
+                            name: identifier.clone(),
+                            category: ThreatCategory::SuspiciousBehavior,
+                            severity: ThreatSeverity::High,
+                            rule_id: format!("YARA.{}", identifier),
+                            confidence: 0.9,
+                            description: format!("Règle YARA locale : {}", identifier),
+                        });
+                    }
+                }
             }
         }
 

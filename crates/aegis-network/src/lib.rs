@@ -3,6 +3,13 @@
 //! Le proxy écoute uniquement sur 127.0.0.1. Il n'inspecte pas le contenu
 //! TLS (pas de MITM) : il filtre les noms de domaine et relaye le flux.
 
+pub mod contract_impl;
+pub mod dns_server;
+
+pub use contract_impl::ProxyConnectionSource;
+pub use dns_server::{DnsBlockMode, DnsForwarder};
+
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, ToSocketAddrs};
@@ -11,9 +18,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use aegis_common::{AegisError, Direction, NetworkEvent, PolicyAction};
@@ -22,6 +30,8 @@ use aegis_common::{AegisError, Direction, NetworkEvent, PolicyAction};
 #[derive(Debug, Default, Clone)]
 pub struct DnsFilter {
     domains: Vec<String>,
+    /// Domaines ajoutés à chaud via le contrat (`DnsFilterTrait::load`).
+    dynamic: Arc<Mutex<Vec<String>>>,
 }
 
 impl DnsFilter {
@@ -53,26 +63,45 @@ impl DnsFilter {
             }
             domains.push(domain);
         }
-        Ok(Self { domains })
+        Ok(Self {
+            domains,
+            dynamic: Arc::new(Mutex::new(Vec::new())),
+        })
     }
 
     pub fn len(&self) -> usize {
-        self.domains.len()
+        self.domains.len() + self.dynamic_count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.domains.is_empty()
+        self.len() == 0
+    }
+
+    /// Nombre de domaines ajoutés à chaud (contrat).
+    fn dynamic_count(&self) -> usize {
+        self.dynamic.lock().map(|list| list.len()).unwrap_or(0)
     }
 
     /// Correspondance exacte ou par suffixe (`ads.example.com` → `example.com`).
     pub fn is_blocked(&self, domain: &str) -> bool {
         let domain = domain.trim_end_matches('.').to_ascii_lowercase();
-        self.domains.iter().any(|blocked| {
-            domain == *blocked
-                || domain.ends_with(&format!(".{}", blocked))
-                || blocked.starts_with('*') && domain.ends_with(&blocked[1..])
-        })
+        let statics = self.domains.iter();
+        let dynamics = self
+            .dynamic
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default();
+        statics
+            .chain(dynamics.iter())
+            .any(|blocked| matches_domain_entry(blocked, &domain))
     }
+}
+
+/// Une liste de blocage correspond si exacte, suffixe pointé, ou motif `*.`.
+fn matches_domain_entry(blocked: &str, domain: &str) -> bool {
+    domain == blocked
+        || domain.ends_with(&format!(".{}", blocked))
+        || (blocked.starts_with('*') && domain.ends_with(&blocked[1..]))
 }
 
 /// Indicateurs de compromission chargés depuis un fichier texte.
@@ -83,6 +112,10 @@ pub struct IocMatcher {
     domains: Vec<String>,
     ips: Vec<String>,
     hashes: Vec<String>,
+    /// IOC ajoutés à chaud via le contrat (`IocMatcherTrait::load`).
+    extra_domains: Arc<Mutex<Vec<String>>>,
+    extra_ips: Arc<Mutex<Vec<String>>>,
+    extra_hashes: Arc<Mutex<Vec<String>>>,
 }
 
 impl IocMatcher {
@@ -127,7 +160,12 @@ impl IocMatcher {
     }
 
     pub fn len(&self) -> usize {
-        self.domains.len() + self.ips.len() + self.hashes.len()
+        self.domains.len()
+            + self.ips.len()
+            + self.hashes.len()
+            + self.extra_domains.lock().map(|v| v.len()).unwrap_or(0)
+            + self.extra_ips.lock().map(|v| v.len()).unwrap_or(0)
+            + self.extra_hashes.lock().map(|v| v.len()).unwrap_or(0)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -136,23 +174,41 @@ impl IocMatcher {
 
     pub fn matches_domain(&self, domain: &str) -> Option<String> {
         let domain = domain.trim_end_matches('.').to_ascii_lowercase();
+        let extras = self
+            .extra_domains
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default();
         self.domains
             .iter()
-            .find(|value| domain == **value || domain.ends_with(&format!(".{}", value)))
+            .chain(extras.iter())
+            .find(|value| matches_domain_entry(value, &domain))
             .map(|value| format!("IOC.domain:{}", value))
     }
 
     pub fn matches_ip(&self, ip: &str) -> Option<String> {
+        let extras = self
+            .extra_ips
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default();
         self.ips
             .iter()
+            .chain(extras.iter())
             .find(|value| **value == ip)
             .map(|value| format!("IOC.ip:{}", value))
     }
 
     pub fn matches_hash(&self, hash: &str) -> Option<String> {
         let hash = hash.to_ascii_lowercase();
+        let extras = self
+            .extra_hashes
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default();
         self.hashes
             .iter()
+            .chain(extras.iter())
             .find(|value| **value == hash)
             .map(|value| format!("IOC.hash:{}", value))
     }
@@ -177,6 +233,16 @@ pub struct NetworkGuard {
     address: Arc<Mutex<String>>,
     worker: Arc<Mutex<Option<JoinHandle<()>>>>,
     connections: Arc<AtomicUsize>,
+    /// Bus d'événements au format contrat, alimenté par le proxy.
+    bus: Arc<broadcast::Sender<aegis_common::contract::common_types::NetworkEvent>>,
+    /// Domaines/IPs bloqués à chaud via `NetworkGuardTrait::block`.
+    dynamic_blocks: Arc<Mutex<HashSet<String>>>,
+    /// Fenêtre glissante du beaconing : clé domaine|processus → horodatages.
+    beacons: Arc<Mutex<HashMap<String, VecDeque<Instant>>>>,
+    /// Seuil de connexions/minute avant suspicion de beacon C2.
+    beacon_threshold: Arc<Mutex<u32>>,
+    /// Derniers événements émis (id → domaine) pour `block(event_id)`.
+    recent_events: Arc<Mutex<VecDeque<(String, String)>>>,
 }
 
 impl Clone for NetworkGuard {
@@ -189,12 +255,18 @@ impl Clone for NetworkGuard {
             address: Arc::clone(&self.address),
             worker: Arc::clone(&self.worker),
             connections: Arc::clone(&self.connections),
+            bus: Arc::clone(&self.bus),
+            dynamic_blocks: Arc::clone(&self.dynamic_blocks),
+            beacons: Arc::clone(&self.beacons),
+            beacon_threshold: Arc::clone(&self.beacon_threshold),
+            recent_events: Arc::clone(&self.recent_events),
         }
     }
 }
 
 impl NetworkGuard {
     pub fn new(dns: DnsFilter, ioc: IocMatcher, observe_only: bool) -> Self {
+        let (bus, _) = broadcast::channel(4096);
         Self {
             dns: Arc::new(dns),
             ioc: Arc::new(ioc),
@@ -203,6 +275,11 @@ impl NetworkGuard {
             address: Arc::new(Mutex::new(String::new())),
             worker: Arc::new(Mutex::new(None)),
             connections: Arc::new(AtomicUsize::new(0)),
+            bus: Arc::new(bus),
+            dynamic_blocks: Arc::new(Mutex::new(HashSet::new())),
+            beacons: Arc::new(Mutex::new(HashMap::new())),
+            beacon_threshold: Arc::new(Mutex::new(20)),
+            recent_events: Arc::new(Mutex::new(VecDeque::new())),
         }
     }
 
@@ -225,10 +302,26 @@ impl NetworkGuard {
         Ok(())
     }
 
-    /// Évalue un domaine : renvoie bloquer + raison si une règle correspond.
+    /// Évalue un domaine ou une adresse IP : renvoie bloquer + raison si une règle correspond.
     pub fn evaluate(&self, domain: &str) -> NetworkDecision {
         let domain = domain.trim_end_matches('.').to_ascii_lowercase();
-        let reason = if self.dns.is_blocked(&domain) {
+        // Blocage à chaud posé par le contrat (`block(event_id)`) : prioritaire.
+        if self
+            .dynamic_blocks
+            .lock()
+            .map(|list| list.contains(&domain))
+            .unwrap_or(false)
+        {
+            return NetworkDecision {
+                action: PolicyAction::Block,
+                reason: format!("blocage à chaud décrété par la garde réseau : {}", domain),
+            };
+        }
+        let reason = if let Ok(ip) = domain.parse::<IpAddr>() {
+            self.ioc
+                .matches_ip(&ip.to_string())
+                .map(|rule| format!("indicateur de compromission : {}", rule))
+        } else if self.dns.is_blocked(&domain) {
             Some(format!(
                 "domaine présent dans la liste de blocage DNS : {}",
                 domain
@@ -374,6 +467,21 @@ impl NetworkGuard {
             reason: decision.reason.clone(),
             timestamp: Utc::now(),
         };
+        // Diffusion contrat : journal des derniers ids (pour `block(event_id)`)
+        // puis émission broadcast, avant le relais legacy mpsc.
+        {
+            let contract_event = contract_event_from(&event, &decision.reason, method == "CONNECT");
+            let mut recent = self
+                .recent_events
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if recent.len() >= 256 {
+                recent.pop_front();
+            }
+            recent.push_back((event.id.clone(), domain.clone()));
+            drop(recent);
+            let _ = self.bus.send(contract_event);
+        }
         let _ = sender.send(event);
 
         if decision.action == PolicyAction::Block {
@@ -431,6 +539,46 @@ impl NetworkGuard {
                 relay(&mut client, &mut upstream);
             }
         }
+    }
+}
+
+/// Convertit un événement legacy du proxy en événement au format contrat.
+fn contract_event_from(
+    event: &NetworkEvent,
+    _reason: &str,
+    connect: bool,
+) -> aegis_common::contract::common_types::NetworkEvent {
+    use aegis_common::contract::common_types as cc;
+    cc::NetworkEvent {
+        id: event.id.clone(),
+        kind: if connect {
+            cc::NetworkEventKind::ConnectionOpened
+        } else {
+            cc::NetworkEventKind::HttpRequest
+        },
+        direction: match event.direction {
+            Direction::Inbound => cc::Direction::Inbound,
+            Direction::Outbound => cc::Direction::Outbound,
+        },
+        protocol: if connect { "tls" } else { "http" }.to_string(),
+        local_addr: String::new(),
+        remote_addr: String::new(),
+        domain: Some(event.domain.clone()),
+        // Le proxy user-mode ne connaît pas le processus émetteur : None.
+        process: None,
+        verdict: match event.action {
+            PolicyAction::Block => cc::Verdict::Malicious,
+            PolicyAction::Observe | PolicyAction::Warn => cc::Verdict::Suspicious,
+            _ => cc::Verdict::Clean,
+        },
+        action: match event.action {
+            PolicyAction::Allow => cc::PolicyAction::Allow,
+            PolicyAction::Warn => cc::PolicyAction::Warn,
+            PolicyAction::Block => cc::PolicyAction::Block,
+            PolicyAction::Quarantine => cc::PolicyAction::Quarantine,
+            PolicyAction::Observe => cc::PolicyAction::Observe,
+        },
+        timestamp: event.timestamp,
     }
 }
 
@@ -606,6 +754,25 @@ mod tests {
         assert!(matcher.matches_domain("sub.bad.example.").is_some());
         assert!(matcher.matches_ip("192.0.2.1").is_some());
         assert!(matcher.matches_hash(&"A".repeat(64)).is_some());
+    }
+
+    #[test]
+    fn network_guard_matches_ip_iocs() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let path = directory.path().join("ioc.txt");
+        fs::write(&path, b"ip:192.0.2.10\nip:2001:db8::1\n").expect("write");
+        let ioc = IocMatcher::load(&path).expect("load");
+        let guard = NetworkGuard::new(DnsFilter::default(), ioc.clone(), false);
+
+        assert_eq!(guard.evaluate("192.0.2.10").action, PolicyAction::Block);
+        assert_eq!(guard.evaluate("2001:db8::1").action, PolicyAction::Block);
+        assert_eq!(guard.evaluate("192.0.2.11").action, PolicyAction::Allow);
+
+        let observer = NetworkGuard::new(DnsFilter::default(), ioc, true);
+        assert_eq!(
+            observer.evaluate("192.0.2.10").action,
+            PolicyAction::Observe
+        );
     }
 
     #[test]

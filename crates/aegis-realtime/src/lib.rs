@@ -60,8 +60,23 @@ const RENAME_PAIR_WINDOW: Duration = Duration::from_secs(2);
 
 /// Extensions considérées comme typiques des rançongiciels.
 const SUSPECT_EXTENSIONS: &[&str] = &[
-    "crypt", "locked", "encrypted", "wcry", "zzuf", "pay", "bitcoin", "mychemical", "ecc",
-    "kryptik", "sfile", "bloc", "enc", "pylock", "ratline", "veyrat", "teslacrypt",
+    "crypt",
+    "locked",
+    "encrypted",
+    "wcry",
+    "zzuf",
+    "pay",
+    "bitcoin",
+    "mychemical",
+    "ecc",
+    "kryptik",
+    "sfile",
+    "bloc",
+    "enc",
+    "pylock",
+    "ratline",
+    "veyrat",
+    "teslacrypt",
 ];
 
 /// Déréférence un mutex sans paniquer s'il est empoisonné : la protection
@@ -257,7 +272,12 @@ impl State {
     }
 
     /// Glisse la fenêtre [at - BEHAVIOR_WINDOW, at] et teste le seuil.
-    fn window_crossing(&self, times: &Mutex<VecDeque<Instant>>, at: Instant, threshold: usize) -> bool {
+    fn window_crossing(
+        &self,
+        times: &Mutex<VecDeque<Instant>>,
+        at: Instant,
+        threshold: usize,
+    ) -> bool {
         let mut times = lock(times);
         times.push_back(at);
         while let Some(front) = times.front() {
@@ -354,10 +374,11 @@ impl State {
     /// renommages vers des extensions suspectes.
     fn behavior_is_ransomware(&self, events: &[ContractFileEvent]) -> bool {
         let canaries = lock(&self.canaries).clone();
-        if events
-            .iter()
-            .any(|event| canaries.keys().any(|path| canonical(path) == canonical(&event.path)))
-        {
+        if events.iter().any(|event| {
+            canaries
+                .keys()
+                .any(|path| canonical(path) == canonical(&event.path))
+        }) {
             return true;
         }
         if self.behavior_flags(events).0 {
@@ -370,7 +391,10 @@ impl State {
         if renames.len() >= RENAME_STORM_THRESHOLD {
             return true;
         }
-        let suspect = renames.iter().filter(|event| is_suspect_extension(event)).count();
+        let suspect = renames
+            .iter()
+            .filter(|event| is_suspect_extension(event))
+            .count();
         suspect >= 3 || (suspect >= 1 && renames.len() >= 5)
     }
 
@@ -386,7 +410,10 @@ impl State {
             .iter()
             .filter(|event| event.kind == ContractKind::Renamed)
             .count();
-        (touching >= BURST_THRESHOLD, renames >= RENAME_STORM_THRESHOLD)
+        (
+            touching >= BURST_THRESHOLD,
+            renames >= RENAME_STORM_THRESHOLD,
+        )
     }
 
     /// Vrai si le chemin pointe vers un appât enregistré.
@@ -525,9 +552,9 @@ impl State {
         // 7. Diffusion legacy (API intrinsèque), si un consommateur écoute.
         let legacy_kind = match event.kind {
             ContractKind::Created => LegacyKind::Created,
-            ContractKind::Modified
-            | ContractKind::Renamed
-            | ContractKind::AttributesChanged => LegacyKind::Modified,
+            ContractKind::Modified | ContractKind::Renamed | ContractKind::AttributesChanged => {
+                LegacyKind::Modified
+            }
             ContractKind::Deleted => LegacyKind::Deleted,
         };
         let legacy_event = LegacyFileEvent {
@@ -633,17 +660,18 @@ impl RealtimeMonitor {
 
     /// Enregistre un fichier-appât : toute modification sera signalée comme suspecte.
     pub fn add_canary(&self, path: &Path) -> Result<(), AegisError> {
-        self.state.register_canary(path).map_err(|error| AegisError::Io {
-            message: error.to_string(),
-        })
+        self.state
+            .register_canary(path)
+            .map_err(|error| AegisError::Io {
+                message: error.to_string(),
+            })
     }
 
     /// Ajoute une exclusion de chemin avec un motif lisible (la variante du
     /// contrat [`RealtimeMonitorTrait::add_exclusion`] n'a pas de paramètre
     /// `reason` ; celui-ci est complémentaires).
     pub fn add_exclusion_with_reason(&self, path_prefix: PathBuf, reason: impl Into<String>) {
-        lock(&self.state.exclusions)
-            .insert(canonical(&path_prefix), reason.into());
+        lock(&self.state.exclusions).insert(canonical(&path_prefix), reason.into());
     }
 
     /// Retire une exclusion de chemin (API intrinsèque, sync).
@@ -690,10 +718,7 @@ impl RealtimeMonitor {
             .check_canaries()
             .into_iter()
             .filter(|event| {
-                let key = (
-                    event.path.clone(),
-                    format!("{:?}", event.kind),
-                );
+                let key = (event.path.clone(), format!("{:?}", event.kind));
                 alerted.insert(key)
             })
             .map(|event| LegacyFileEvent {
@@ -915,7 +940,9 @@ impl RealtimeMonitorTrait for RealtimeMonitor {
         for canary in &config.canary_paths {
             if let Some(parent) = canary.parent() {
                 if !parent.as_os_str().is_empty()
-                    && !roots.iter().any(|root| canonical(root) == canonical(parent))
+                    && !roots
+                        .iter()
+                        .any(|root| canonical(root) == canonical(parent))
                 {
                     roots.push(parent.to_path_buf());
                 }
@@ -1099,11 +1126,12 @@ mod tests {
         let root = temp_dir("canary-direct");
         let monitor = RealtimeMonitor::new();
         let canary = root.join(CANARY_FILENAME);
-        monitor.add_canary(&canary).expect("test : enregistrement appât");
+        monitor
+            .add_canary(&canary)
+            .expect("test : enregistrement appât");
         assert_eq!(monitor.canary_count(), 1);
 
-        fs::write(&canary, "chiffre par un faux ransomware")
-            .expect("test : écriture appât");
+        fs::write(&canary, "chiffre par un faux ransomware").expect("test : écriture appât");
         let events = monitor.check_canaries();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].path, canary);
@@ -1207,10 +1235,7 @@ mod tests {
         RealtimeMonitorTrait::pause(&monitor, 60)
             .await
             .expect("test : pause");
-        assert!(matches!(
-            monitor.status(),
-            ProtectionStatus::Paused { .. }
-        ));
+        assert!(matches!(monitor.status(), ProtectionStatus::Paused { .. }));
 
         fs::write(root.join("pendant-pause.txt"), "x").expect("test : écriture");
         assert_quiet(&mut rx, Duration::from_millis(700)).await;
@@ -1269,7 +1294,9 @@ mod tests {
         let root = temp_dir("behavior");
         let monitor = RealtimeMonitor::new();
         let canary = root.join(CANARY_FILENAME);
-        monitor.add_canary(&canary).expect("test : enregistrement appât");
+        monitor
+            .add_canary(&canary)
+            .expect("test : enregistrement appât");
 
         // Un événement sur un appât suffit.
         let touches_canary = vec![ContractFileEvent {
@@ -1280,7 +1307,11 @@ mod tests {
             process: None,
             timestamp: Utc::now(),
         }];
-        assert!(RansomwareGuard::is_ransomware_behavior(&monitor, &touches_canary).await.unwrap());
+        assert!(
+            RansomwareGuard::is_ransomware_behavior(&monitor, &touches_canary)
+                .await
+                .unwrap()
+        );
 
         // Tempête de renommages vers une extension suspecte.
         let storm: Vec<ContractFileEvent> = (0..RENAME_STORM_THRESHOLD)
@@ -1293,7 +1324,9 @@ mod tests {
                 timestamp: Utc::now(),
             })
             .collect();
-        assert!(RansomwareGuard::is_ransomware_behavior(&monitor, &storm).await.unwrap());
+        assert!(RansomwareGuard::is_ransomware_behavior(&monitor, &storm)
+            .await
+            .unwrap());
 
         // Lot anodin : deux créations sans rapport.
         let benign = vec![
@@ -1314,7 +1347,9 @@ mod tests {
                 timestamp: Utc::now(),
             },
         ];
-        assert!(!RansomwareGuard::is_ransomware_behavior(&monitor, &benign).await.unwrap());
+        assert!(!RansomwareGuard::is_ransomware_behavior(&monitor, &benign)
+            .await
+            .unwrap());
 
         fs::remove_dir_all(&root).ok();
     }
