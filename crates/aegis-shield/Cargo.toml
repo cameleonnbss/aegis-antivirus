@@ -1,6 +1,6 @@
 [package]
 name = "aegis-shield"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 authors = ["Aegis contributors"]
@@ -8,7 +8,7 @@ description = "Aegis self-protection: chained audit log, integrity manifests, pe
 repository = "https://github.com/cameleonnbss/aegis-antivirus"
 
 [dependencies]
-aegis-common = { path = "../aegis-common", version = "0.3.2" }
+aegis-common = { path = "../aegis-common", version = "0.3.3" }
 chrono = { workspace = true }
 hex = { workspace = true }
 rand = { workspace = true }

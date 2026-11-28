@@ -16,21 +16,21 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 authors = ["Aegis contributors"]
 
 [workspace.dependencies]
-aegis-common = { path = "crates/aegis-common", version = "0.3.2" }
-aegis-engine = { path = "crates/aegis-engine", version = "0.3.2" }
-aegis-realtime = { path = "crates/aegis-realtime", version = "0.3.2" }
-aegis-network = { path = "crates/aegis-network", version = "0.3.2" }
-aegis-yara = { path = "crates/aegis-yara", version = "0.3.2" }
-aegis-rules = { path = "crates/aegis-rules", version = "0.3.2" }
-aegis-edr = { path = "crates/aegis-edr", version = "0.3.2" }
-aegis-update = { path = "crates/aegis-update", version = "0.3.2" }
-aegis-desktop = { path = "crates/aegis-desktop", version = "0.3.2" }
+aegis-common = { path = "crates/aegis-common", version = "0.3.3" }
+aegis-engine = { path = "crates/aegis-engine", version = "0.3.3" }
+aegis-realtime = { path = "crates/aegis-realtime", version = "0.3.3" }
+aegis-network = { path = "crates/aegis-network", version = "0.3.3" }
+aegis-yara = { path = "crates/aegis-yara", version = "0.3.3" }
+aegis-rules = { path = "crates/aegis-rules", version = "0.3.3" }
+aegis-edr = { path = "crates/aegis-edr", version = "0.3.3" }
+aegis-update = { path = "crates/aegis-update", version = "0.3.3" }
+aegis-desktop = { path = "crates/aegis-desktop", version = "0.3.3" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

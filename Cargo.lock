@@ -128,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-common"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-desktop"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "chrono",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-edr"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "serde",
@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-engine"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "aegis-yara",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-import"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "tempfile",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-network"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "async-trait",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-realtime"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "async-trait",
@@ -218,7 +218,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-rules"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "chrono",
@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-service"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "aegis-edr",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-shield"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "chrono",
@@ -263,7 +263,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-update"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
  "async-trait",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-yara"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "aegis-common",
 ]
