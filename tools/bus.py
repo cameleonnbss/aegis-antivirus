@@ -321,7 +321,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         if path.exists():
             targets.append(candidate)
 
-    if args.json:
+    if getattr(args, "json", False):
         print(json.dumps({
             "overbroad_claims": root_claim_roles(),
             "claims": [{k: (v.strftime('%Y-%m-%dT%H:%M:%SZ') if isinstance(v, dt.datetime) else v) for k, v in c.items()} for c in claims],
@@ -442,6 +442,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("check")
     p.add_argument("ref", nargs="?", default="HEAD")
+    p.add_argument("--json", action="store_true", help="sortie machine pour la CI")
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("claim")
