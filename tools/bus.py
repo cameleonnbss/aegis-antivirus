@@ -218,6 +218,37 @@ def check_ref(ref: str) -> dict:
     if "Cargo.lock" not in present:
         report["errors"].append("Cargo.lock absent : un clone neuf resoudrait des versions differentes de la CI")
 
+    # Version : un `aegis --version` faux rend fausse toute affirmation de release,
+    # et une epingle de `workspace.dependencies` qui ne correspond plus a
+    # `[workspace.package]` casse `cargo metadata` pour tout le monde.
+    workspace_version = None
+    package_block = re.search(r"\[workspace\.package\](.*?)(?:\n\[|$)", manifest, re.S)
+    if package_block:
+        found = re.search(r'version\s*=\s*"([^"]+)"', package_block.group(1))
+        workspace_version = found.group(1) if found else None
+    pins = dict(re.findall(r'^(aegis-[a-z]+)\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"', manifest, re.M))
+    if workspace_version:
+        drifting = sorted(name for name, value in pins.items() if value != workspace_version)
+        if drifting:
+            report["errors"].append(
+                f"[workspace.dependencies] epingle une autre version que [workspace.package] "
+                f"({workspace_version}) : {', '.join(drifting)}"
+            )
+        lock = git("show", f"{ref}:Cargo.lock") if "Cargo.lock" in present else ""
+        locked = dict(re.findall(r'name = "(aegis-[a-z]+)"\nversion = "([^"]+)"', lock))
+        stale = sorted(name for name, value in locked.items() if value != workspace_version)
+        if stale:
+            report["errors"].append(f"Cargo.lock pas rafraichi pour : {', '.join(stale)}")
+    try:
+        tags = [t for t in git("tag", "--sort=-v:refname").splitlines() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+    except SystemExit:
+        tags = []
+    if tags and workspace_version and tags[0][1:] != workspace_version:
+        report["warnings"].append(
+            f"libere publique {tags[0]} mais workspace en {workspace_version} : "
+            f"`Aegis --version` et le flux `aegis-update` ne diront pas la verite"
+        )
+
     if "data/rules" not in "".join(p.rsplit("/", 1)[0] for p in listing):
         report["warnings"].append("aucun data/rules dans l'arbre : le moteur YARA tourne a vide")
     if not any(p.startswith("data/rules/behavior/") for p in listing):
