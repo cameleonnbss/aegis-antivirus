@@ -309,7 +309,12 @@ def _ago(when: dt.datetime | None) -> str:
 
 
 def _clock(when: dt.datetime | None) -> str:
-    return when.astimezone().strftime("%d/%m %H:%M") if when else "?"
+    if when is None:
+        return "?"
+    if (when.hour, when.minute, when.second) == (0, 0, 0):
+        # Les decisions sont datees au jour : afficher « 01:00 » serait un faux detail.
+        return when.astimezone().strftime("%d/%m")
+    return when.astimezone().strftime("%d/%m %H:%M")
 
 
 def _read_text(path: Path) -> str:
@@ -417,8 +422,8 @@ def open_blockers() -> list[dict]:
             continue
         if "RÉSOLU" in line.upper():
             continue
-        stamp = line[3:].split("]", 1)[0]
-        items.append({"when": parse_when(stamp), "text": _plain(line[2:], 240)})
+        stamp, _, rest = line[3:].partition("]")
+        items.append({"when": parse_when(stamp.strip()), "text": _plain(rest.strip(), 240)})
     return items
 
 
@@ -701,7 +706,8 @@ def _blockers_html(blockers: list[dict]) -> str:
     if not blockers:
         return '<p class="empty">Aucun bloquant ouvert.</p>'
     return '<ul class="plain">' + "".join(
-        '<li><span class="bad">!</span> ' + _esc(item["text"]) + "</li>" for item in blockers) + "</ul>"
+        '<li><span class="bad">!</span> <span class="muted mono">' + _esc(_clock(item["when"]))
+        + "</span> " + _esc(item["text"]) + "</li>" for item in blockers) + "</ul>"
 
 
 def _decisions_html(decisions: list[dict]) -> str:
