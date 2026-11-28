@@ -51,7 +51,7 @@ allow = [
 
 [bans]
 multiple-versions = "warn"
-wildcards = "deny-warn" # TEMPORAIRE : aegis-shield déclare aegis-common en path sans version ; repasser à "deny" dès que son propriétaire l'a épinglé (REQUESTS/devops.md)
+wildcards = "deny" # "deny-warn" n'existait pas dans l'enum cargo-deny (allow|warn|deny) : le job echouait a la lecture du fichier. La cause que couvrait le temporaire est fermee par fb7b413 (aegis-shield epingle aegis-common).
 highlight = "all"
 
 [sources]
