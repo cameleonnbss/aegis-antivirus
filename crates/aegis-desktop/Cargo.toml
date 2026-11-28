@@ -12,7 +12,7 @@ serde_json.workspace = true
 chrono.workspace = true
 eframe = "0.31"
 # L'interface ne parle qu'à 127.0.0.1 : pas de TLS, donc pas de pile rustls à compiler.
-ureq = { version = "2", default-features = false, features = ["json"] }
+ureq = { version = "3", default-features = false, features = ["json"] }
 
 [dev-dependencies]
 tempfile.workspace = true
