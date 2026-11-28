@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --release --workspace
+      - name: Verify
+        run: cargo test --workspace
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item target\release\aegis-service.exe package\Aegis.exe -Force
+          Copy-Item README.md, LICENSE, CHANGELOG.md package\ -Force
+          Copy-Item data package\data -Recurse -Force
+          Remove-Item package\data\quarantine -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item package\data\quarantine.key -Force -ErrorAction SilentlyContinue
+          Remove-Item package\data\quarantine.json -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path package\* -DestinationPath aegis-windows-x64.zip -Force
+          Get-FileHash aegis-windows-x64.zip -Algorithm SHA256 | Format-List
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: aegis-windows-x64.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: true

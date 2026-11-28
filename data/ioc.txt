@@ -1,0 +1,5 @@
+# Indicateurs de compromission — format : domain:..., ip:..., hash:...
+# Entrées de démonstration, inoffensives.
+domain:beacon.example.invalid
+ip:192.0.2.10
+hash:275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f

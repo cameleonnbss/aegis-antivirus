@@ -1,0 +1,20 @@
+[package]
+name = "aegis-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aegis-common.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+walkdir.workspace = true
+rayon.workspace = true
+aes-gcm.workspace = true
+rand.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true

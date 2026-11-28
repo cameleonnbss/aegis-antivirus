@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aegis — Protection locale</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 2.5 20 6v5.5c0 5.1-3.4 8.7-8 10-4.6-1.3-8-4.9-8-10V6l8-3.5Z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Aegis</div>
+          <div class="brand-sub">Protection locale</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="dashboard">Vue d'ensemble</button>
+        <button class="nav-item" data-view="scan">Analyse</button>
+        <button class="nav-item" data-view="quarantine">Quarantaine</button>
+        <button class="nav-item" data-view="network">Réseau</button>
+        <button class="nav-item" data-view="events">Journaux</button>
+        <button class="nav-item" data-view="settings">Paramètres</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="version">v0.1.0 · mode user-mode</div>
+        <div class="privacy">Aucune télémétrie</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="crumb">Aegis</span>
+          <span class="slash">/</span>
+          <span id="view-title">Vue d'ensemble</span>
+        </div>
+        <div class="topbar-status">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-label">Connexion au service…</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Vue d'ensemble -->
+        <section class="view active" id="view-dashboard">
+          <div class="page-head">
+            <div>
+              <h1>Vue d'ensemble</h1>
+              <p class="muted">État des couches de protection installées sur ce poste.</p>
+            </div>
+            <button class="btn ghost" id="refresh-btn">Actualiser</button>
+          </div>
+
+          <div class="cards">
+            <article class="card">
+              <div class="card-label">Moteur d'analyse</div>
+              <div class="card-value" id="card-engine">—</div>
+              <div class="card-foot" id="card-signatures">—</div>
+            </article>
+            <article class="card">
+              <div class="card-label">Protection temps réel</div>
+              <div class="card-value" id="card-realtime">—</div>
+              <div class="card-foot" id="card-watch">Surveillance désactivée</div>
+            </article>
+            <article class="card">
+              <div class="card-label">Protection réseau</div>
+              <div class="card-value" id="card-network">—</div>
+              <div class="card-foot" id="card-proxy">—</div>
+            </article>
+            <article class="card">
+              <div class="card-label">Menaces bloquées</div>
+              <div class="card-value" id="card-blocked">0</div>
+              <div class="card-foot" id="card-mode">Mode protection</div>
+            </article>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Activité récente</h2>
+              <span class="panel-meta">20 derniers événements</span>
+            </div>
+            <div class="panel-body">
+              <div id="recent-events" class="empty">Aucun événement pour le moment.</div>
+            </div>
+          </div>
+
+          <div class="notice">
+            <strong>Limite de la v0.1.</strong> La protection est implémentée en mode utilisateur
+            (surveillance de fichiers, proxy local). Elle ne remplace pas un pilote noyau signé
+            et ne garantit pas une détection universelle. Aucun fichier n'est envoyé sur Internet.
+          </div>
+        </section>
+
+        <!-- Analyse -->
+        <section class="view" id="view-scan">
+          <div class="page-head">
+            <div>
+              <h1>Analyse</h1>
+              <p class="muted">Analyse locale par signatures SHA-256 et heuristique statique.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-body">
+              <label class="field-label" for="scan-path">Chemin à analyser</label>
+              <div class="scan-row">
+                <input id="scan-path" class="input" type="text" placeholder="C:\\Users\\…\\dossier ou fichier" autocomplete="off">
+                <button class="btn primary" id="scan-btn">Lancer l'analyse</button>
+              </div>
+              <div class="preset-row">
+                <span class="muted small">Raccourcis :</span>
+                <button class="chip" id="eicar-selftest">Auto-test EICAR</button>
+                <button class="chip" data-path="./data">Dossier de données</button>
+              </div>
+              <div id="scan-message" class="message" hidden></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Dernier rapport</h2>
+              <span class="panel-meta" id="report-meta">Aucun rapport</span>
+            </div>
+            <div class="panel-body">
+              <div id="report-summary" class="summary-grid">
+                <div class="summary-cell"><span>Fichiers analysés</span><strong id="sum-files">—</strong></div>
+                <div class="summary-cell"><span>Signalements</span><strong id="sum-threats">—</strong></div>
+                <div class="summary-cell"><span>Octets lus</span><strong id="sum-bytes">—</strong></div>
+                <div class="summary-cell"><span>Ignorés</span><strong id="sum-skipped">—</strong></div>
+              </div>
+              <div id="report-table" class="empty">Lancez une analyse pour voir les résultats.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quarantaine -->
+        <section class="view" id="view-quarantine">
+          <div class="page-head">
+            <div>
+              <h1>Quarantaine</h1>
+              <p class="muted">Fichiers chiffrés en AES-256-GCM. La restauration vérifie l'intégrité SHA-256.</p>
+            </div>
+            <button class="btn ghost" id="quarantine-refresh">Actualiser</button>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div id="quarantine-table" class="empty">Aucun fichier en quarantaine.</div>
+            </div>
+          </div>
+          <label class="field-label" for="restore-dest">Dossier de restauration</label>
+          <div class="scan-row">
+            <input id="restore-dest" class="input" type="text" value="./data/restored">
+          </div>
+        </section>
+
+        <!-- Réseau -->
+        <section class="view" id="view-network">
+          <div class="page-head">
+            <div>
+              <h1>Réseau</h1>
+              <p class="muted">Proxy local sur 127.0.0.1. Le trafic TLS n'est pas déchiffré.</p>
+            </div>
+            <button class="btn ghost" id="network-refresh">Actualiser</button>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div class="kv"><span>Adresse du proxy</span><code id="proxy-address">—</code></div>
+              <div class="kv"><span>Connexions bloquées</span><code id="blocked-count">—</code></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Connexions observées</h2></div>
+            <div class="panel-body">
+              <div id="network-table" class="empty">Aucune connexion observée.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Journaux -->
+        <section class="view" id="view-events">
+          <div class="page-head">
+            <div>
+              <h1>Journaux</h1>
+              <p class="muted">Décisions prises par la politique de protection.</p>
+            </div>
+            <button class="btn ghost" id="events-refresh">Actualiser</button>
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div id="events-table" class="empty">Aucune décision enregistrée.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Paramètres -->
+        <section class="view" id="view-settings">
+          <div class="page-head">
+            <div>
+              <h1>Paramètres</h1>
+              <p class="muted">Les modifications sont appliquées immédiatement au service local.</p>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-body settings">
+              <label class="toggle-row">
+                <span><strong>Mode observation</strong><small>Journaliser sans bloquer ni mettre en quarantaine</small></span>
+                <input type="checkbox" id="setting-observe">
+              </label>
+              <label class="toggle-row">
+                <span><strong>Quarantaine automatique</strong><small>Isoler les fichiers jugés malveillants</small></span>
+                <input type="checkbox" id="setting-quarantine" checked>
+              </label>
+              <label class="toggle-row">
+                <span><strong>Protection temps réel</strong><small>Surveiller les fichiers et les fichiers-appâts</small></span>
+                <input type="checkbox" id="setting-realtime" checked>
+              </label>
+              <label class="toggle-row">
+                <span><strong>Protection réseau</strong><small>Activer le filtrage DNS et le proxy local</small></span>
+                <input type="checkbox" id="setting-network" checked>
+              </label>
+              <label class="toggle-row">
+                <span><strong>Télémétrie</strong><small>Toujours désactivée dans cette version</small></span>
+                <input type="checkbox" id="setting-telemetry" disabled>
+              </label>
+              <div class="settings-actions">
+                <button class="btn primary" id="settings-save">Enregistrer</button>
+                <button class="btn ghost" id="signatures-reload">Recharger les signatures</button>
+              </div>
+              <div id="settings-message" class="message" hidden></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

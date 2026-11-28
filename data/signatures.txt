@@ -1,0 +1,6 @@
+# Aegis — base de signatures locale
+# Format : sha256|nom|gravite|categorie
+# Gravites : unknown, info, low, medium, high, critical
+# Categories : virus, trojan, ransomware, spyware, packed, test, other
+
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f|EICAR-Standard-Antivirus-Test-File|medium|test

@@ -1,0 +1,16 @@
+/target/
+/debug/
+/test-data/
+/test-data-quarantine/
+test-data/
+test-data-quarantine/
+/data/quarantine/
+/data/selftest/
+/data/restored/
+/data/*.key
+/data/quarantine.json
+/data/settings.json
+/data/signatures.bak
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,5 @@
+# Domaines bloqués — un par ligne, format hosts accepté.
+# Ces entrées sont des exemples inertes (.test / .invalid) pour la démonstration.
+malware.test
+c2.example.invalid
+ads.tracker.test
