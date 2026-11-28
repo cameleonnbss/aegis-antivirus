@@ -23,6 +23,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item target\release\aegis-service.exe package\Aegis.exe -Force
+          Copy-Item target\release\aegis-desktop.exe package\AegisDesktop.exe -Force
+          Copy-Item packaging\icons\aegis.ico package\aegis.ico -Force
           Copy-Item README.md, LICENSE, CHANGELOG.md package\ -Force
           Copy-Item data package\data -Recurse -Force
           Remove-Item package\data\quarantine -Recurse -Force -ErrorAction SilentlyContinue
@@ -30,11 +32,27 @@ jobs:
           Remove-Item package\data\quarantine.json -Force -ErrorAction SilentlyContinue
           Remove-Item package\data\settings.json -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path package\* -DestinationPath aegis-windows-x64.zip -Force
-          Get-FileHash aegis-windows-x64.zip -Algorithm SHA256 | Format-List
+      - name: Installer (NSIS)
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $ver = "${{ github.ref_name }}" -replace '^v',''
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$ver /DBINDIR=package /DPACKAGEDIR=package packaging\windows\aegis.nsi
+          Move-Item aegis-setup-$ver.exe aegis-setup-$ver-win64.exe
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-FileHash aegis-windows-x64.zip, (Get-Item aegis-setup-*-win64.exe).FullName -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } |
+            Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          files: aegis-windows-x64.zip
+          files: |
+            aegis-windows-x64.zip
+            aegis-setup-*-win64.exe
+            SHA256SUMS.txt
           generate_release_notes: true
           draft: false
           prerelease: true
