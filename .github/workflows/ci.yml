@@ -10,7 +10,16 @@ permissions:
   contents: read
 
 jobs:
+  workspace-graph:
+    name: Coherence du graphe workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Graphe workspace coherent (members vs crates, claims)
+        run: python3 tools/bus.py check ${{ github.sha }} --json
+
   check:
+    needs: workspace-graph
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -32,6 +41,7 @@ jobs:
 
   supply-chain:
     name: Supply chain (licences, advisories, sources)
+    needs: workspace-graph
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -8,7 +8,20 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-ignore = []
+# Exceptions documentées, traçables et datées ; toute nouvelle entrée exige une
+# entrée dans coordination/DECISIONS.md. Voir coordination/STATUS/devops.md.
+ignore = [
+    # quick-xml 0.30/0.41 (RUSTSEC-2026-0194/0195) : dépendances transitives
+    # Linux uniquement (wayland-scanner, zbus_xml via eframe/winit), absentes du
+    # produit Windows. Aucune correction dans les plages acceptées (vérifié par
+    # `cargo update --dry-run`) ; correctif réel = montée de version eframe/winit
+    # par le propriétaire de aegis-desktop. À réévaluer avant toute sortie Linux.
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml transitive Linux-only dep (wayland-scanner); no in-range fix; not shipped in Windows build" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml transitive Linux-only dep (zbus_xml); no in-range fix; not shipped in Windows build" },
+    # chrono non maintenu (RUSTSEC-2026-0543) : utilisé dans tout le workspace.
+    # Migration vers jiff = refactor inter-crates, à décider par l'intégrateur.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; workspace-wide migration to jiff tracked as debt in STATUS/devops.md" },
+]
 
 [licenses]
 confidence-threshold = 0.9
@@ -38,7 +51,7 @@ allow = [
 
 [bans]
 multiple-versions = "warn"
-wildcards = "deny"
+wildcards = "deny-warn" # TEMPORAIRE : aegis-shield déclare aegis-common en path sans version ; repasser à "deny" dès que son propriétaire l'a épinglé (REQUESTS/devops.md)
 highlight = "all"
 
 [sources]

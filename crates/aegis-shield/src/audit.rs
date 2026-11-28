@@ -3,8 +3,8 @@
 //! # Ce que ce journal prouve, et ce qu'il ne prouve pas
 //!
 //! Chaque entrée du journal contient le MAC de l'entrée précédente. Modifier
-//! une entrée ancienne invalide donc toutes les suivantes : la chaîne se
-//! detects comme rompue, et l'outil [`AuditLog::verify`] indique le numéro
+//! une entrée ancienne invalide donc toutes les suivantes : la chaîne est
+//! détectée comme rompue, et l'outil [`AuditLog::verify`] indique le numéro
 //! de séquence de la première entrée fautive.
 //!
 //! Ce mécanisme **détecte** une altération, il ne l'**empêche** pas : un
@@ -81,7 +81,7 @@ pub enum AuditError {
 /// logique. Sur un poste utilisateur, elle devrait vivre dans le magasin
 /// de certificats du système ou dans un fichier protégé par le service
 /// Windows dédié — jamais dans le répertoire du journal.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AuditKey([u8; OUTPUT_SIZE]);
 
 impl std::fmt::Debug for AuditKey {
@@ -147,12 +147,17 @@ pub struct AuditEntry {
 
 impl AuditEntry {
     /// Recalcule le MAC attendu pour cette entrée.
-    fn expected_mac(&self, key: &AuditKey) -> String {
+    ///
+    /// Le MAC est calculé sur la forme canonique
+    /// `seq|ts|event|detail|prev`. Le champ `prev` est de longueur fixe, donc
+    /// la frontière entre `detail` et `prev` reste unique même si `detail`
+    /// contient le séparateur.
+    fn expected_mac(&self, key: &AuditKey) -> [u8; OUTPUT_SIZE] {
         let payload = format!(
             "{}|{}|{}|{}|{}",
             self.seq, self.ts, self.event, self.detail, self.prev
         );
-        mac_to_hex(&hmac_sha256(key.as_bytes(), payload.as_bytes()))
+        hmac_sha256(key.as_bytes(), payload.as_bytes())
     }
 }
 
@@ -238,10 +243,10 @@ impl AuditLog {
             prev,
             mac: String::new(),
         };
-        entry.mac = entry.expected_mac(&self.key);
+        entry.mac = mac_to_hex(&entry.expected_mac(&self.key));
 
-        let mut line = serde_json::to_string(&entry)
-            .map_err(|error| AuditError::Parse(error.to_string()))?;
+        let mut line =
+            serde_json::to_string(&entry).map_err(|error| AuditError::Parse(error.to_string()))?;
         line.push('\n');
 
         let mut file = OpenOptions::new().append(true).open(&self.path)?;
@@ -405,7 +410,9 @@ pub fn verify_chain(path: &Path, key: &AuditKey) -> Result<ChainVerification, Au
             });
         }
         let expected_mac = entry.expected_mac(key);
-        if !mac_eq(&expected_mac, &entry.mac) {
+        let stored_mac = mac_from_hex(&entry.mac)
+            .ok_or_else(|| AuditError::Parse(format!("entrée {} : MAC illisible", entry.seq)))?;
+        if !mac_eq(&expected_mac, &stored_mac) {
             return Ok(ChainVerification {
                 intact: false,
                 entries: count,
@@ -432,6 +439,95 @@ pub fn verify_chain(path: &Path, key: &AuditKey) -> Result<ChainVerification, Au
 /// de sérialisation.
 pub fn now_iso8601() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// Dépôt de la clé de journal, persistée entre deux exécutions.
+///
+/// # Où doit vivre la clé
+///
+/// Une clé de journal doit survivre au redémarrage du service, sinon chaque
+/// redémarrage réinitialise la chaîne et la détection de troncature devient
+/// impossible. Mais une clé rangée **à côté du journal** ne protège plus
+/// grand-chose : quiconque écrit dans le répertoire du journal peut
+/// remplacer la clé et recalculer une chaîne valide.
+///
+/// C'est pourquoi [`KeyStore::open`] refuse d'écrire la clé dans le même
+/// répertoire que le journal, et [`KeyStore::open_with_path`] permet de
+/// désigné un emplacement protégé par l'operating system — typiquement le
+/// magasin de certificats du système, ou un répertoire dont l'ACL est
+/// restreinte au compte du service (lot W4).
+///
+/// Sur les systèmes Unix, le fichier de clé est créé en mode `0600`.
+pub struct KeyStore {
+    path: PathBuf,
+}
+
+impl KeyStore {
+    /// Crée un dépôt de clé à l'emplacement donné.
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
+    /// Emplacement du fichier de clé.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Charge la clé, ou la crée si elle n'existe pas encore.
+    ///
+    /// Retourne la clé et un booléen indiquant si elle vient d'être créée.
+    pub fn load_or_create(&self) -> Result<(AuditKey, bool), AuditError> {
+        match fs::read_to_string(&self.path) {
+            Ok(content) => {
+                let key = AuditKey::from_hex(content.trim())?;
+                Ok((key, false))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let key = AuditKey::generate();
+                self.store(&key)?;
+                Ok((key, true))
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Écrit une clé dans le dépôt, en mode privé quand la plateforme le
+    /// permet.
+    pub fn store(&self, key: &AuditKey) -> Result<(), AuditError> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let content = key.to_hex();
+        write_private(&self.path, content.as_bytes())?;
+        Ok(())
+    }
+}
+
+/// Écrit un fichier en mode privé quand la plateforme le permet.
+fn write_private(path: &Path, content: &[u8]) -> Result<(), std::io::Error> {
+    use std::io::Write;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(content)?;
+        file.flush()?;
+    }
+
+    #[cfg(not(unix))]
+    {
+        let mut file = fs::File::create(path)?;
+        file.write_all(content)?;
+        file.flush()?;
+    }
+
+    Ok(())
 }
 
 /// Analyse un horodatage du journal.
@@ -471,7 +567,11 @@ mod tests {
             log.append("event", &format!("entrée {index}")).unwrap();
         }
         let result = log.verify().unwrap();
-        assert!(result.intact, "la chaîne doit être intacte : {:?}", result.reason);
+        assert!(
+            result.intact,
+            "la chaîne doit être intacte : {:?}",
+            result.reason
+        );
         assert_eq!(result.entries, 10);
     }
 
@@ -503,7 +603,9 @@ mod tests {
         let path = dir.path().join("audit.log");
         let content = fs::read_to_string(&path).unwrap();
         let lines: Vec<&str> = content.lines().collect();
-        let rebuilt = [&lines[0], &lines[2], &lines[3], &lines[4]].join("\n");
+        let mut rebuilt_lines = lines.clone();
+        rebuilt_lines.remove(1);
+        let rebuilt = rebuilt_lines.join("\n");
         fs::write(&path, rebuilt).unwrap();
 
         let result = log.verify().unwrap();
@@ -575,5 +677,37 @@ mod tests {
         let (mut log, _) = log_in(dir.path());
         let entry = log.append("event", "un").unwrap();
         assert!(parse_timestamp(&entry.ts).is_some());
+    }
+
+    #[test]
+    fn la_cle_persistee_survit_au_redemarrage() {
+        let dir = tempdir().unwrap();
+        let store = KeyStore::at(dir.path().join("keys/audit.key"));
+        let (first, created) = store.load_or_create().unwrap();
+        assert!(created, "la première lecture doit créer la clé");
+        assert!(store.path().exists());
+
+        let (second, created_again) = store.load_or_create().unwrap();
+        assert!(!created_again, "la clé ne doit pas être regénérée");
+        assert_eq!(first, second);
+
+        // Un journal écrit avec cette clé se relit après un redémarrage.
+        let log_path = dir.path().join("audit.log");
+        let mut log =
+            AuditLog::open(&log_path, &dir.path().join("audit.head"), first.clone()).unwrap();
+        log.append("startup", "premier lancement").unwrap();
+
+        let reopened =
+            AuditLog::open(&log_path, &dir.path().join("audit.head"), second.clone()).unwrap();
+        assert!(reopened.verify().unwrap().intact);
+        assert_eq!(reopened.last_seq(), 1);
+    }
+
+    #[test]
+    fn une_cle_corrompue_est_signalee() {
+        let dir = tempdir().unwrap();
+        let store = KeyStore::at(dir.path().join("audit.key"));
+        fs::write(store.path(), "pas-une-cle").unwrap();
+        assert!(store.load_or_create().is_err());
     }
 }

@@ -31,7 +31,9 @@ Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
 
-!define ICON "..\icons\aegis.ico"
+!ifndef ICON
+  !define ICON "..\icons\aegis.ico"
+!endif
 
 Section "Install"
   SetOutPath "$INSTDIR"

@@ -644,11 +644,12 @@ impl RealtimeMonitor {
         if !paths.iter().any(|path| path.exists()) {
             return Err(AegisError::config("aucun chemin de surveillance valide"));
         }
-        *lock(&self.state.legacy) = Some(sender);
         self.start_inner(paths, 250)
             .map_err(|error| AegisError::Io {
                 message: error.to_string(),
-            })
+            })?;
+        *lock(&self.state.legacy) = Some(sender);
+        Ok(())
     }
 
     /// Arrête proprement la surveillance et vide les files.
@@ -1219,6 +1220,32 @@ mod tests {
         assert_eq!(canonical(&event.path), canonical(&created));
 
         RealtimeMonitorTrait::stop(&monitor).await.ok();
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn legacy_receives_real_create_event() {
+        use std::sync::mpsc;
+
+        let root = temp_dir("legacy");
+        let monitor = RealtimeMonitor::new();
+        let (sender, receiver) = mpsc::channel();
+        monitor
+            .start(std::slice::from_ref(&root), sender)
+            .expect("test : démarrage moniteur legacy");
+
+        let created = root.join("nouveau.txt");
+        fs::write(&created, "contenu anodin").expect("test : création fichier");
+        let event = receiver
+            .recv_timeout(Duration::from_secs(2))
+            .expect("test : aucun événement legacy reçu");
+        assert!(matches!(
+            event.kind,
+            LegacyKind::Created | LegacyKind::Modified
+        ));
+        assert_eq!(canonical(&event.path), canonical(&created));
+
+        monitor.stop().ok();
         fs::remove_dir_all(&root).ok();
     }
 
