@@ -1,0 +1,22 @@
+[package]
+name = "aegis-shield"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+authors = ["Aegis contributors"]
+description = "Aegis self-protection: chained audit log, integrity manifests, per-execution API tokens"
+repository = "https://github.com/cameleonnbss/aegis-antivirus"
+
+[dependencies]
+aegis-common = { path = "../aegis-common" }
+chrono = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
