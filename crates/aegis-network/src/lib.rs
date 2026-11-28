@@ -361,6 +361,9 @@ impl NetworkGuard {
                 None => return,
             }
         };
+        if !is_supported_proxy_port(port) {
+            return;
+        }
 
         let decision = self.evaluate(&domain);
         let event = NetworkEvent {
@@ -484,6 +487,10 @@ fn parse_authority(authority: &str, default_port: u16) -> Option<(String, u16)> 
         return Some((host.to_string(), port.parse().ok()?));
     }
     Some((authority.to_string(), default_port))
+}
+
+fn is_supported_proxy_port(port: u16) -> bool {
+    matches!(port, 80 | 443)
 }
 
 fn socket_address(host: &str, port: u16) -> String {
@@ -612,6 +619,9 @@ mod tests {
             Some(("example.test".to_string(), 80))
         );
         assert_eq!(socket_address("::1", 443), "[::1]:443");
+        assert!(is_supported_proxy_port(80));
+        assert!(is_supported_proxy_port(443));
+        assert!(!is_supported_proxy_port(8080));
     }
 
     #[test]

@@ -652,8 +652,14 @@ fn file_loop(state: Arc<AppState>, receiver: Receiver<FileEvent>) {
     let mut last_canary_check = std::time::Instant::now();
     loop {
         while let Ok(event) = receiver.try_recv() {
+            if !state.realtime.is_running() {
+                continue;
+            }
             if event.kind != FileEventKind::Deleted {
                 if let Some(bytes) = read_stable_file(&event.path) {
+                    if !state.realtime.is_running() {
+                        continue;
+                    }
                     let detection = {
                         let engine = match state.engine.lock() {
                             Ok(engine) => engine,

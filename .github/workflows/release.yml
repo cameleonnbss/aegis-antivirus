@@ -28,6 +28,7 @@ jobs:
           Remove-Item package\data\quarantine -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item package\data\quarantine.key -Force -ErrorAction SilentlyContinue
           Remove-Item package\data\quarantine.json -Force -ErrorAction SilentlyContinue
+          Remove-Item package\data\settings.json -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path package\* -DestinationPath aegis-windows-x64.zip -Force
           Get-FileHash aegis-windows-x64.zip -Algorithm SHA256 | Format-List
       - name: Publish

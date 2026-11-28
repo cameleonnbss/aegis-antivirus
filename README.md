@@ -32,7 +32,8 @@ Rust 1.98 ou supérieur (édition 2021).
 
 ```bash
 cd aegis
-cargo test --workspace
+cargo test --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
 cargo build --release --workspace
 ```
 
@@ -92,8 +93,9 @@ avec un message « Bloqué par Aegis ».
 `data/blocklist.txt` — un domaine par ligne (format hosts accepté).
 `data/ioc.txt` — `domain:...`, `ip:...` ou `hash:...` par ligne.
 
-`data/eicar-test.txt` est le fichier de test antivirus standard, inoffensif. Le service
-l'exclut volontairement de la mise en quarantaine pour garder le test reproductible.
+Le fichier de test EICAR n'est jamais écrit sur disque par les tests ou l'auto-test.
+L'interface propose un auto-test en mémoire ; un fichier EICAR réel détecté sur disque
+reste soujet à la politique configurée, sans exception basée sur son nom.
 
 ## Architecture
 
@@ -114,17 +116,21 @@ observation et évite les blocages automatiques involontaires.
 ## Tests
 
 ```bash
-cargo test --workspace
+cargo test --workspace --all-targets
 ```
 
 Les tests couvrent : détection EICAR par contenu, absence de faux positif sur un texte
-anodin, entropie, cycle complet quarantaine → restauration avec contrôle d'intégrité.
-La commande `aegis-service selftest` effectue le même contrôle sur l'exécutable réel.
+anodin, entropie, compteurs et profondeur d'analyse, cycle complet quarantaine →
+restauration avec contrôle d'intégrité, surveillance des fichiers-appâts, filtrage
+réseau, persistance des paramètres et lecture HTTP fragmentée.
+La commande `aegis-service selftest` effectue le même contrôle EICAR sur l'exécutable réel,
+en mémoire.
 
 ## Sécurité
 
-- Aucun secret codé en dur. La clé de quarantaine est générée localement dans `data/quarantine.key`.
-- Le serveur HTTP n'écoute que sur `127.0.0.1`.
+- Aucun secret codé en dur. La clé de quarantaine est générée localement dans `data/quarantine.key` ; sur Windows, elle n'est pas protégée par DPAPI dans cette version.
+- Les paramètres sont persistés atomiquement dans `data/settings.json`.
+- Le serveur HTTP n'écoute que sur `127.0.0.1`, valide `Host`/`Origin` et exige un en-tête client pour les routes `/api/*`.
 - Le proxy n'accepte que les ports 80 et 443 et n'est pas un proxy ouvert.
 - Aucune télémétrie : le champ `telemetry_enabled` est fixé à `false`.
 

@@ -17,13 +17,21 @@ fn temp_dir(name: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|value| value.as_nanos())
         .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!("aegis-it-{}-{}-{}", name, std::process::id(), nanos));
+    let path = std::env::temp_dir().join(format!(
+        "aegis-it-{}-{}-{}",
+        name,
+        std::process::id(),
+        nanos
+    ));
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }
 
 fn run(args: &[&str]) -> Output {
-    Command::new(binary()).args(args).output().expect("run aegis-service")
+    Command::new(binary())
+        .args(args)
+        .output()
+        .expect("run aegis-service")
 }
 
 fn stdout(output: &Output) -> String {
@@ -45,12 +53,16 @@ fn selftest_detects_eicar_without_touching_disk() {
     let data = temp_dir("selftest");
     let data_arg = data.to_string_lossy().to_string();
     let output = run(&["selftest", "--data", &data_arg]);
-    assert!(output.status.success(), "stderr: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let text = stdout(&output);
     assert!(text.contains("EICAR détecté : OUI"));
     assert!(text.contains("Fichier sain non signalé : OUI"));
     // Aucun fichier EICAR ne doit être écrit sur disque : Defender le supprimerait.
-    assert!(!data.join("selftest").join("eicar-test.txt").exists());
+    assert!(!data.join("eicar-test.txt").exists());
 }
 
 #[test]
@@ -80,7 +92,11 @@ fn scan_clean_file_returns_empty_report() {
     let data_arg = data.to_string_lossy().to_string();
     let file_arg = file.to_string_lossy().to_string();
     let output = run(&["scan", &file_arg, "--data", &data_arg]);
-    assert!(output.status.success(), "stderr: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let value: serde_json::Value = serde_json::from_str(&stdout(&output)).expect("valid JSON");
     assert_eq!(value["files_scanned"], 1);
     assert_eq!(value["threats_found"], 0);
