@@ -34,7 +34,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::hmac::sha256;
@@ -263,10 +263,7 @@ fn relative_path(root: &Path, path: &Path) -> Result<String, IntegrityError> {
 }
 
 /// Génère un manifeste pour une racine et un ensemble de fichiers critiques.
-pub fn build_manifest(
-    root: &Path,
-    files: &[PathBuf],
-) -> Result<IntegrityManifest, IntegrityError> {
+pub fn build_manifest(root: &Path, files: &[PathBuf]) -> Result<IntegrityManifest, IntegrityError> {
     let mut builder = ManifestBuilder::new(root);
     for file in files {
         builder = builder.with_file(file)?;
@@ -316,7 +313,9 @@ pub fn verify_manifest(
     unexpected.sort();
 
     let computed = compute_root(root, &manifest.files)?;
-    let intact = modified.is_empty() && missing.is_empty() && unexpected.is_empty()
+    let intact = modified.is_empty()
+        && missing.is_empty()
+        && unexpected.is_empty()
         && computed == manifest.root_hash();
 
     Ok(IntegrityReport {
@@ -351,10 +350,7 @@ fn compute_root(root: &Path, files: &[FileDigest]) -> Result<String, IntegrityEr
 }
 
 /// Écrit un manifeste sur disque, de façon atomique.
-pub fn write_manifest(
-    path: &Path,
-    manifest: &IntegrityManifest,
-) -> Result<(), IntegrityError> {
+pub fn write_manifest(path: &Path, manifest: &IntegrityManifest) -> Result<(), IntegrityError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -446,13 +442,11 @@ mod tests {
         write(&root.join("rules/aegis.yar"), "rule a { condition: true }");
         let manifest = build_manifest(&root, &[root.join("rules/aegis.yar")]).unwrap();
 
-        write(&root.join("rules/plantee.yar"), "rule z { condition: true }");
-        let report = verify_manifest(
-            &manifest,
-            &root,
-            &[root.join("rules/plantee.yar")],
-        )
-        .unwrap();
+        write(
+            &root.join("rules/plantee.yar"),
+            "rule z { condition: true }",
+        );
+        let report = verify_manifest(&manifest, &root, &[root.join("rules/plantee.yar")]).unwrap();
         assert!(!report.intact);
         assert_eq!(report.unexpected, vec!["rules/plantee.yar".to_string()]);
     }
@@ -518,7 +512,11 @@ mod tests {
             fn sign_manifest(&self, _m: &IntegrityManifest) -> Result<String, IntegrityError> {
                 Ok("deadbeef".into())
             }
-            fn verify_manifest(&self, _m: &IntegrityManifest, s: &str) -> Result<(), IntegrityError> {
+            fn verify_manifest(
+                &self,
+                _m: &IntegrityManifest,
+                s: &str,
+            ) -> Result<(), IntegrityError> {
                 if s == "deadbeef" {
                     Ok(())
                 } else {
@@ -545,6 +543,6 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let manifest = ManifestBuilder::new(&root).build();
         assert!(chrono::DateTime::parse_from_rfc3339(&manifest.generated_at).is_ok());
-        let _: DateTime<Utc> = Utc::now();
+        let _: chrono::DateTime<Utc> = Utc::now();
     }
 }

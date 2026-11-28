@@ -71,9 +71,7 @@ impl SelfCheck {
             SelfCheck::Matches(fingerprint) => {
                 format!("binaire conforme ({} octets)", fingerprint.size)
             }
-            SelfCheck::Differs { .. } => {
-                "le binaire a été modifié depuis sa référence".to_string()
-            }
+            SelfCheck::Differs { .. } => "le binaire a été modifié depuis sa référence".to_string(),
             SelfCheck::NoReference => {
                 "aucune référence d'intégrité : contrôle impossible".to_string()
             }
@@ -109,9 +107,7 @@ pub fn current_exe() -> Result<PathBuf, IntegrityError> {
 pub fn check_against(reference: &BinaryFingerprint) -> Result<SelfCheck, IntegrityError> {
     let executable = current_exe()?;
     if !executable.exists() {
-        return Ok(SelfCheck::MissingBinary(
-            executable.display().to_string(),
-        ));
+        return Ok(SelfCheck::MissingBinary(executable.display().to_string()));
     }
     let computed = fingerprint(&executable)?;
     if computed.sha256 == reference.sha256 {
@@ -185,11 +181,8 @@ mod tests {
         let first = fingerprint(&binary).unwrap();
         let second = fingerprint(&binary).unwrap();
         assert_eq!(first, second);
-        assert_eq!(first.size, 8);
-        assert_eq!(
-            first.sha256,
-            hex::encode(sha256(b"contenu"))
-        );
+        assert_eq!(first.size, 7);
+        assert_eq!(first.sha256, hex::encode(sha256(b"contenu")));
     }
 
     #[test]
@@ -206,7 +199,7 @@ mod tests {
     fn binaire_inexistant_est_refuse() {
         let dir = tempdir().unwrap();
         let absent = dir.path().join("absent.exe");
-        assert!(!verify_file(&absent, &"00").unwrap());
+        assert!(!verify_file(&absent, "00").unwrap());
     }
 
     #[test]
@@ -222,7 +215,9 @@ mod tests {
     #[test]
     fn etat_sans_reference_est_explicite() {
         assert!(!SelfCheck::NoReference.is_intact());
-        assert!(SelfCheck::NoReference.describe().contains("contrôle impossible"));
+        assert!(SelfCheck::NoReference
+            .describe()
+            .contains("contrôle impossible"));
     }
 
     #[test]

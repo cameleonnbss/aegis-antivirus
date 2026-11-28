@@ -74,10 +74,10 @@ pub mod integrity;
 pub mod selfcheck;
 pub mod token;
 
-pub use audit::{AuditEntry, AuditError, AuditKey, AuditLog, ChainVerification};
+pub use audit::{AuditEntry, AuditError, AuditKey, AuditLog, ChainVerification, KeyStore};
 pub use integrity::{
-    build_manifest, read_manifest, verify_manifest, write_manifest, FileDigest,
-    IntegrityError, IntegrityManifest, IntegrityReport, ManifestBuilder, ManifestSigner,
+    build_manifest, read_manifest, verify_manifest, write_manifest, FileDigest, IntegrityError,
+    IntegrityManifest, IntegrityReport, ManifestBuilder, ManifestSigner,
 };
 pub use selfcheck::{
     check_against, current_exe, current_fingerprint, fingerprint, read_fingerprint, verify_file,

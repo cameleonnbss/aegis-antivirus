@@ -120,9 +120,7 @@ fn audit_verify(args: &[String]) -> Result<ExitCode, String> {
     };
 
     let log = AuditLog::open(&log_path, &head_path, key).map_err(|error| error.to_string())?;
-    let chain = log
-        .verify_with_head()
-        .map_err(|error| error.to_string())?;
+    let chain = log.verify_with_head().map_err(|error| error.to_string())?;
     println!("entrées : {}", chain.entries);
     if chain.intact {
         println!("chaîne : intacte");
@@ -147,7 +145,9 @@ fn audit_append(args: &[String]) -> Result<ExitCode, String> {
     let detail = option(args, "--detail").unwrap_or_default();
 
     let mut log = AuditLog::open(&log_path, &head_path, key).map_err(|error| error.to_string())?;
-    let entry = log.append(&event, &detail).map_err(|error| error.to_string())?;
+    let entry = log
+        .append(&event, &detail)
+        .map_err(|error| error.to_string())?;
     println!("entrée {} écrite (mac {})", entry.seq, entry.mac);
     Ok(ExitCode::SUCCESS)
 }

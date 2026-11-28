@@ -13,7 +13,7 @@
 //!
 //! L'en-tête statique protège contre les requêtes HTTP classiques : un
 //! navigateur qui tente d'appeler l'API depuis une page web ne peut pas
-//! envoyer un en-tête personnalisé, et une requêteмере cross-site est
+//! envoyer un en-tête personnalisé, et une requête cross-site est
 //! rejetée. Le jeton, lui, change la donne : il faut **lire le fichier** du
 //! jeton pour construire une requête acceptée. Un navigateur ne peut pas
 //! lire un fichier du disque de l'utilisateur.
@@ -91,8 +91,8 @@ impl ApiToken {
                 len = trimmed.len()
             )));
         }
-        let bytes = hex::decode(trimmed)
-            .map_err(|error| TokenError::Malformed(error.to_string()))?;
+        let bytes =
+            hex::decode(trimmed).map_err(|error| TokenError::Malformed(error.to_string()))?;
         let mut array = [0u8; TOKEN_BYTES];
         array.copy_from_slice(&bytes);
         Ok(Self(array))
@@ -314,6 +314,10 @@ mod tests {
         let store = TokenStore::in_data_dir(dir.path());
         store.issue().unwrap();
         let mode = fs::metadata(store.path()).unwrap().permissions().mode();
-        assert_eq!(mode & 0o077, 0, "le fichier ne doit pas être lisible par le groupe");
+        assert_eq!(
+            mode & 0o077,
+            0,
+            "le fichier ne doit pas être lisible par le groupe"
+        );
     }
 }
