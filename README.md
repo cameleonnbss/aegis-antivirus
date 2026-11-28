@@ -134,6 +134,19 @@ en mémoire.
 - Le proxy n'accepte que les ports 80 et 443 et n'est pas un proxy ouvert.
 - Aucune télémétrie : le champ `telemetry_enabled` est fixé à `false`.
 
+## Dépôt et release
+
+- Code source : <https://github.com/cameleonnbss/aegis-antivirus>
+- Release `v0.1.0` : <https://github.com/cameleonnbss/aegis-antivirus/releases/tag/v0.1.0>
+- L'archive Windows contient l'exécutable, les données de signatures et la documentation.
+  Elle n'est **pas signée numériquement** dans cette version préliminaire.
+
+Pour tester l'API locale en ligne de commande :
+
+```bash
+curl -H "x-aegis-client: aegis-ui" http://127.0.0.1:8787/api/status
+```
+
 ## Licence
 
 AGPL-3.0-or-later.
