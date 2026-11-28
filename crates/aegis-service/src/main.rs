@@ -58,9 +58,15 @@ struct AppState {
     reports: Mutex<VecDeque<ScanReport>>,
     network_events: Mutex<VecDeque<NetworkEvent>>,
     decisions: Mutex<VecDeque<DecisionRecord>>,
+    /// Règles comportementales au format Sigma-like.
+    rules: aegis_rules::RuleSet,
+    /// Inventaire local des processus.
+    process_monitor: Mutex<aegis_edr::ProcessMonitor>,
     threats_blocked: Mutex<u64>,
     scans_total: AtomicU64,
     last_scan_at: Mutex<Option<chrono::DateTime<Utc>>>,
+    /// Flux de signatures signé (absent tant qu'aucune clé de confiance n'est installée).
+    updater: Option<aegis_update::FeedUpdater>,
     data_dir: PathBuf,
 }
 
@@ -72,9 +78,12 @@ impl AppState {
         api_port: u16,
     ) -> Result<(Self, Receiver<FileEvent>, Receiver<NetworkEvent>), AegisError> {
         let engine = Engine::new(&data_dir)?;
+        let rules = aegis_rules::RuleSet::load_dir(&data_dir.join("rules/behavior"))?;
+        let process_monitor = aegis_edr::ProcessMonitor::new();
         let dns = aegis_network::DnsFilter::load(&data_dir.join("blocklist.txt"))?;
         let ioc = aegis_network::IocMatcher::load(&data_dir.join("ioc.txt"))?;
         let settings = load_settings(&data_dir)?;
+        let updater = load_updater(&data_dir);
         let guard =
             aegis_network::NetworkGuard::new(dns, ioc, settings.mode == OperationMode::Observe);
         let (file_tx, file_rx) = mpsc::channel();
@@ -94,12 +103,65 @@ impl AppState {
             reports: Mutex::new(VecDeque::with_capacity(20)),
             network_events: Mutex::new(VecDeque::with_capacity(200)),
             decisions: Mutex::new(VecDeque::with_capacity(200)),
+            rules,
+            process_monitor: Mutex::new(process_monitor),
             threats_blocked: Mutex::new(0),
             scans_total: AtomicU64::new(0),
             last_scan_at: Mutex::new(None),
+            updater,
             data_dir,
         };
         Ok((state, file_rx, network_rx))
+    }
+
+    fn apply_update(&self) -> Result<Value, AegisError> {
+        let updater = self.updater.as_ref().ok_or_else(|| {
+            AegisError::config(
+                "flux non configuré : déposez une clé publique hexadécimale dans data/update/trusted.pub",
+            )
+        })?;
+        let candidate = match updater.check_available()? {
+            Some(candidate) => candidate,
+            None => {
+                return Ok(json!({
+                    "available": false,
+                    "version": updater
+                        .applied()?
+                        .map(|applied| applied.version)
+                        .unwrap_or_else(|| "aucune".to_string()),
+                }))
+            }
+        };
+        let applied = updater.apply_latest()?;
+        let signatures = self
+            .engine
+            .lock()
+            .map_err(|_| AegisError::internal("verrou moteur"))?
+            .reload_signatures(&self.data_dir)?;
+        Ok(json!({
+            "available": true,
+            "version": applied.version,
+            "rule_count": applied.rule_count,
+            "signatures": signatures,
+            "published_at": candidate.built_at,
+        }))
+    }
+
+    fn rollback_update(&self) -> Result<Value, AegisError> {
+        let updater = self.updater.as_ref().ok_or_else(|| {
+            AegisError::config("flux non configuré : aucune clé de confiance installée")
+        })?;
+        let restored = updater.rollback_last()?;
+        let signatures = self
+            .engine
+            .lock()
+            .map_err(|_| AegisError::internal("verrou moteur"))?
+            .reload_signatures(&self.data_dir)?;
+        Ok(json!({
+            "version": restored.version,
+            "rule_count": restored.rule_count,
+            "signatures": signatures,
+        }))
     }
 
     fn current_settings(&self) -> Result<Settings, AegisError> {
@@ -221,6 +283,24 @@ impl AppState {
         }
     }
 
+    fn record_rule_decision(&self, target: &str, rule: &aegis_rules::BehaviorRule) {
+        let mode = self
+            .settings
+            .lock()
+            .map(|settings| settings.mode)
+            .unwrap_or(OperationMode::Protect);
+        let action = action_for_mode(mode, rule.action.clone());
+        let reason = if mode == OperationMode::Observe {
+            format!(
+                "mode observation : règle {} : {}, aucune action appliquée",
+                rule.id, rule.title
+            )
+        } else {
+            format!("règle {} : {}", rule.id, rule.title)
+        };
+        self.record_decision(target, action, &reason);
+    }
+
     fn apply_policy(&self, detection: &aegis_common::Detection) -> PolicyAction {
         let mode = self
             .settings
@@ -319,6 +399,7 @@ fn main() {
         "quarantine" => cmd_quarantine(&args, &data_dir),
         "signatures" => cmd_signatures(&args, &data_dir),
         "daemon" => cmd_daemon(&args, &data_dir),
+        "update" => cmd_update(&args, &data_dir),
         "help" | "--help" | "-h" => {
             print_usage();
             Ok(())
@@ -347,6 +428,7 @@ fn print_usage() {
     println!("  quarantine restore <id> <dest>        Restaure une entrée");
     println!("  quarantine delete <id>                Supprime une entrée");
     println!("  signatures reload                     Recharge les signatures locales");
+    println!("  update <status|apply|rollback>        Flux de signatures signé Ed25519");
     println!("  daemon [--port N] [--watch <chemin>]  Lance le service et l'interface web");
 }
 
@@ -564,6 +646,62 @@ fn cmd_signatures(args: &[String], data_dir: &Path) -> Result<(), AegisError> {
     }
 }
 
+fn load_updater(data_dir: &Path) -> Option<aegis_update::FeedUpdater> {
+    let key = fs::read_to_string(data_dir.join("update").join("trusted.pub"))
+        .ok()
+        .or_else(|| env::var("AEGIS_UPDATE_PUBKEY").ok())?;
+    let key = key.trim().to_string();
+    if key.is_empty() {
+        return None;
+    }
+    let channel =
+        aegis_update::UpdateChannel::local(data_dir.join("update").join("feed"), key).ok()?;
+    aegis_update::FeedUpdater::new(data_dir.to_path_buf(), channel).ok()
+}
+
+fn cmd_update(args: &[String], data_dir: &Path) -> Result<(), AegisError> {
+    let updater = load_updater(data_dir).ok_or_else(|| {
+        AegisError::config(
+            "flux non configuré : clé publique attendue dans data/update/trusted.pub ou AEGIS_UPDATE_PUBKEY",
+        )
+    })?;
+    match args.get(1).map(|value| value.as_str()) {
+        Some("status") | None => {
+            let current = updater.applied()?;
+            let candidate = updater.check_available()?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "channel": updater.channel().key_id(),
+                    "current": current,
+                    "candidate": candidate,
+                }))
+                .unwrap_or_default()
+            );
+            Ok(())
+        }
+        Some("apply") => {
+            let applied = updater.apply_latest()?;
+            println!(
+                "flux appliqué : {} ({} règle(s))",
+                applied.version, applied.rule_count
+            );
+            Ok(())
+        }
+        Some("rollback") => {
+            let restored = updater.rollback_last()?;
+            println!(
+                "retour arrière : {} ({} règle(s))",
+                restored.version, restored.rule_count
+            );
+            Ok(())
+        }
+        Some(other) => Err(AegisError::config(format!(
+            "commande de mise à jour inconnue : {other}"
+        ))),
+    }
+}
+
 fn cmd_daemon(args: &[String], data_dir: &Path) -> Result<(), AegisError> {
     fs::create_dir_all(data_dir).map_err(AegisError::io)?;
     let port: u16 = value_after(args, "--port", "8787")
@@ -648,6 +786,27 @@ fn cmd_daemon(args: &[String], data_dir: &Path) -> Result<(), AegisError> {
     Ok(())
 }
 
+fn action_for_mode(mode: OperationMode, action: PolicyAction) -> PolicyAction {
+    if mode == OperationMode::Observe {
+        PolicyAction::Observe
+    } else {
+        action
+    }
+}
+
+fn canary_decision(mode: OperationMode) -> (PolicyAction, &'static str) {
+    match mode {
+        OperationMode::Observe => (
+            PolicyAction::Observe,
+            "mode observation : fichier-appât modifié, aucune action appliquée",
+        ),
+        OperationMode::Protect => (
+            PolicyAction::Block,
+            "fichier-appât modifié : comportement ransomware probable",
+        ),
+    }
+}
+
 fn file_loop(state: Arc<AppState>, receiver: Receiver<FileEvent>) {
     let mut last_canary_check = std::time::Instant::now();
     loop {
@@ -676,18 +835,27 @@ fn file_loop(state: Arc<AppState>, receiver: Receiver<FileEvent>) {
                     }
                 }
             }
+            for rule in state.rules.evaluate_file(&event, false) {
+                state.record_rule_decision(&event.path.display().to_string(), rule);
+            }
             state.push_event(AppEvent::FileEvent(event));
         }
         if state.realtime.is_running() && last_canary_check.elapsed() > Duration::from_secs(10) {
             last_canary_check = std::time::Instant::now();
             for event in state.realtime.check_canaries() {
-                state.record_decision(
-                    &event.path.display().to_string(),
-                    PolicyAction::Block,
-                    "fichier-appât modifié : comportement ransomware probable",
-                );
-                if let Ok(mut blocked) = state.threats_blocked.lock() {
-                    *blocked += 1;
+                let mode = state
+                    .current_settings()
+                    .map(|settings| settings.mode)
+                    .unwrap_or(OperationMode::Protect);
+                for rule in state.rules.evaluate_file(&event, true) {
+                    state.record_rule_decision(&event.path.display().to_string(), rule);
+                }
+                let (action, reason) = canary_decision(mode);
+                state.record_decision(&event.path.display().to_string(), action.clone(), reason);
+                if action == PolicyAction::Block {
+                    if let Ok(mut blocked) = state.threats_blocked.lock() {
+                        *blocked += 1;
+                    }
                 }
                 state.push_event(AppEvent::FileEvent(event));
             }
@@ -728,6 +896,9 @@ fn read_stable_file(path: &Path) -> Option<Vec<u8>> {
 
 fn network_loop(state: Arc<AppState>, receiver: Receiver<NetworkEvent>) {
     while let Ok(event) = receiver.recv() {
+        for rule in state.rules.evaluate_network(&event) {
+            state.record_rule_decision(&event.domain, rule);
+        }
         state.record_decision(&event.domain, event.action.clone(), &event.reason);
         if event.action == PolicyAction::Block {
             state.push_event(AppEvent::NetworkEvent(event.clone()));
@@ -1009,6 +1180,22 @@ fn route(
             "reports": state.reports.lock().map(|r| r.clone()).unwrap_or_default(),
             "scans_total": state.scans_total.load(Ordering::Relaxed),
         })),
+        ("GET", "/api/processes") => {
+            let processes = state
+                .process_monitor
+                .lock()
+                .map(|mut monitor| monitor.snapshot())
+                .unwrap_or_default();
+            json_response(&json!({
+                "processes": processes,
+                "suspicious": processes.iter().filter(|process| process.suspicious).count(),
+            }))
+        }
+        ("GET", "/api/rules") => json_response(&json!({
+            "rules": state.rules.all(),
+            "count": state.rules.len(),
+            "yara_files": state.engine.lock().map(|engine| engine.yara_rule_files()).unwrap_or(0),
+        })),
         ("POST", "/api/scan") => {
             let payload = match parse_json_object(body) {
                 Ok(payload) => payload,
@@ -1122,6 +1309,26 @@ fn route(
             Ok(count) => json_response(&json!({"signatures": count})),
             Err(error) => error_response("400 Bad Request", &error.to_string()),
         },
+        ("GET", "/api/update") => {
+            let updater = state.updater.as_ref();
+            let current = updater.and_then(|updater| updater.applied().ok().flatten());
+            let candidate = updater.and_then(|updater| updater.check_available().ok().flatten());
+            json_response(&json!({
+                "enabled": updater.is_some(),
+                "channel": updater.map(|updater| updater.channel().key_id().to_string()),
+                "current": current,
+                "candidate": candidate,
+                "feed_dir": state.data_dir.join("update").join("feed").display().to_string(),
+            }))
+        }
+        ("POST", "/api/update/check") => match state.apply_update() {
+            Ok(value) => json_response(&value),
+            Err(error) => error_response("400 Bad Request", &error.to_string()),
+        },
+        ("POST", "/api/update/rollback") => match state.rollback_update() {
+            Ok(value) => json_response(&value),
+            Err(error) => error_response("400 Bad Request", &error.to_string()),
+        },
         _ => error_response("404 Not Found", "route introuvable"),
     }
 }
@@ -1157,6 +1364,28 @@ mod tests {
         assert!(!settings.telemetry_enabled);
         assert!(settings_from_payload(&current, &json!({"mode": "invalid"})).is_err());
         assert!(settings_from_payload(&current, &json!({"telemetry_enabled": true})).is_err());
+    }
+
+    #[test]
+    fn behavior_actions_respect_observation_mode() {
+        assert_eq!(
+            action_for_mode(OperationMode::Observe, PolicyAction::Block),
+            PolicyAction::Observe
+        );
+        assert_eq!(
+            action_for_mode(OperationMode::Protect, PolicyAction::Block),
+            PolicyAction::Block
+        );
+    }
+
+    #[test]
+    fn canary_policy_respects_observation_mode() {
+        let (action, reason) = canary_decision(OperationMode::Observe);
+        assert_eq!(action, PolicyAction::Observe);
+        assert!(reason.contains("aucune action"));
+
+        let (action, _) = canary_decision(OperationMode::Protect);
+        assert_eq!(action, PolicyAction::Block);
     }
 
     #[test]
