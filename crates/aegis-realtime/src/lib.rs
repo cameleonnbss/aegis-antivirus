@@ -1231,7 +1231,7 @@ mod tests {
         let monitor = RealtimeMonitor::new();
         let (sender, receiver) = mpsc::channel();
         monitor
-            .start(&[root.clone()], sender)
+            .start(std::slice::from_ref(&root), sender)
             .expect("test : démarrage moniteur legacy");
 
         let created = root.join("nouveau.txt");

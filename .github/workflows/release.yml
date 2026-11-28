@@ -40,7 +40,7 @@ jobs:
           $pkg = (Resolve-Path package).Path
           $icon = (Resolve-Path packaging\icons\aegis.ico).Path
           & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$ver /DBINDIR="$pkg" /DPACKAGEDIR="$pkg" /DICON="$icon" packaging\windows\aegis.nsi
-          Move-Item aegis-setup-$ver.exe aegis-setup-$ver-win64.exe
+          Move-Item packaging\windows\aegis-setup-$ver.exe aegis-setup-$ver-win64.exe
       - name: Checksums
         shell: pwsh
         run: |
