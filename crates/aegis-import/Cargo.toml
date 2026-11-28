@@ -1,0 +1,11 @@
+[package]
+name = "aegis-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aegis-common.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
