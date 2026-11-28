@@ -56,7 +56,7 @@ détecter l'abus de LOLBins à l'exécution, alors qu'il détecte le *script* qu
 les tests de l'import prouvent que `certutil.exe` seul ne déclenche rien.
 **Dépend de** : rien. **Bloque** : W7.
 
-## W3 — Attributions DRL-1.1 dans les alertes
+## W3 — Attributions DRL-1.1 dans les alertes *(non attribué — bloque la licence)*
 
 `BehaviorRule` doit porter `author`, `reference`, `license` ; la `Threat` et l'affichage
 (bureau + interface web) doivent les montrer. C'est une obligation de licence, pas une option
@@ -66,7 +66,7 @@ message basé sur la correspondance**.
 **Fin** : `GET /api/rules` renvoie les auteurs ; une alerte issue d'une règle importée
 cite son auteur ; test sur `sigma_imported.json`.
 
-## W4 — Installation réelle sous Windows
+## W4 — Installation réelle sous Windows *(non attribué)*
 
 Service SCM (`sc create`/API), démarrage au boot, compte dédié, arrêt réservé à
 l'administrateur, procédure de désinstallation propre, `aegis-desktop` lancé en
@@ -75,16 +75,23 @@ session utilisateur. **Sans** pilote non signé.
 **Fin** : `Aegis.exe install-service` / `uninstall-service` testés sur la machine,
 redémarrage vérifié, `docs/SERVICE.md` écrit.
 
-## W5 — Auto-protection minimale
+## W5 — Auto-protection minimale *(pris : session #6, crate `aegis-shield`, claim `TASKS/10-shield-selfprotect.claim`)*
 
-HMAC du journal en append, contrôle d'intégrité des fichiers de règles et de signatures
-au démarrage (une modification brutale = alerte), détection d'écrasement du binaire,
-jeton d'API par exécution à la place de l'en-tête statique.
+HMAC du journal en append (journal chaîné), contrôle d'intégrité des fichiers de règles et
+de signatures au démarrage via un manifeste (une modification brutale = alerte, pas un
+silence), détection d'écrasement du binaire,
+jeton d'API par exécution à comparaison en temps constant, à la place de l'en-tête statique.
+
+**Dépendance** : signer le manifeste avec la clé publique Ed25519 **déjà compilée dans
+`aegis-update`**. Sans ça, un attaquant qui peut écrire dans `data/` réécrit aussi le
+manifeste : l'intégrité devient une déclaration au lieu d'une preuve. Le jeton doit être
+lu dans un fichier à permissions restreintes, et protége donc des **autres comptes**,
+pas du compte courant — à écrire tel quel dans la documentation.
 
 **Fin** : l'altération de `data/rules/aegis.yar` est signalée ; l'API refuse un
-client sans jeton ; tests dans `crates/aegis-service/tests/`.
+client sans jeton ; tests dans `crates/aegis-shield/tests/`.
 
-## W6 — Chaîne de mise à jour industrialisée
+## W6 — Chaîne de mise à jour industrialisée *(pris : session #1, crate `aegis-update`)*
 
 Clé publique compilée, outil de signature du flux, rotation de clé documentée, publication
 CI (`release.yml`), test du cas « version inchangée » (rouge signalé par la session #4),
@@ -93,7 +100,7 @@ test de rollback après application ratée.
 **Fin** : `aegis-feed` signe, `aegis-update` vérifie, un flux altéré est rejeté en test,
 la rollback est démontrée.
 
-## W7 — Élargir le corpus de détection
+## W7 — Élargir le corpus de détection *(corpus : fait ; W1 et W2 en amont)*
 
 Dans l'ordre de rentabilité :
 
@@ -108,7 +115,7 @@ Dans l'ordre de rentabilité :
 **Fin** : corpus chiffré par `tools/lint_rules.py --format json`, zéro faux positif sur
 le jeu négatif, tableau de `docs/DETECTION.md` tenu à jour.
 
-## W8 — Interface de bureau
+## W8 — Interface de bureau *(pris : session #1, crate `aegis-desktop`)*
 
 `aegis-desktop` (egui/eframe) : tableau de bord, analyse, quarantaine, processus,
 règles, mises à jour, journal d'alertes, réglages. Contrôles qui **agissent** sur le
